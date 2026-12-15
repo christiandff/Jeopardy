@@ -1,7 +1,7 @@
 :root {
   --bg: #0a1030; --panel: #101a4d; --blue: #1b2f9c; --blue-hi: #2a45d6;
   --gold: #ffcc33; --text: #f2f4ff; --muted: #8e99d6; --ok: #2ecc71; --bad: #e74c3c;
-  --line: #2a3a8f;
+  --line: #2a3a8f; --deep: #0b1340; --field: #0a1238; --used: #0d1a66; --good-bg: #0e3a2a;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -14,7 +14,7 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 button.ok { background: var(--ok); } button.bad { background: var(--bad); }
 button.ghost { background: transparent; border: 1px solid var(--line); color: var(--muted); }
 button.gold { background: var(--gold); color: #1a1400; }
-input, textarea { font: inherit; background: #0a1238; color: var(--text); border: 1px solid var(--line);
+input, textarea { font: inherit; background: var(--field); color: var(--text); border: 1px solid var(--line);
   border-radius: 8px; padding: .55em .7em; width: 100%; }
 input:focus, textarea:focus { outline: 2px solid var(--gold); }
 #conn { position: fixed; top: 0; left: 0; right: 0; background: var(--bad); text-align: center;
@@ -32,7 +32,7 @@ h1, h2, h3 { margin: 0; }
 .board .cell { background: var(--blue-hi); border-radius: 6px; color: var(--gold); font-weight: 900;
   font-family: Impact, "Arial Black", sans-serif; font-size: clamp(1.2rem, 3vw, 2.6rem);
   text-shadow: 2px 2px 0 #000; padding: 0; min-height: 80px; }
-.board .cell.used { background: #0d1a66; color: transparent; text-shadow: none; pointer-events: none; opacity: .4; }
+.board .cell.used { background: var(--used); color: transparent; text-shadow: none; pointer-events: none; opacity: .4; }
 .board.static .cell { cursor: default; }
 
 /* Poengtavle */
@@ -42,8 +42,112 @@ h1, h2, h3 { margin: 0; }
 .score .n { font-weight: 700; } .score .v { font-size: 1.8rem; font-weight: 900; color: var(--gold); }
 .score .v.neg { color: #ff8b8b; }
 .score.chooser { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold) inset; }
-.score.answering { border-color: var(--ok); background: #0e3a2a; }
+.score.answering { border-color: var(--ok); background: var(--good-bg); }
 .score.off { opacity: .45; }
 
 .clue-img { max-width: 100%; max-height: 45vh; border-radius: 10px; margin-top: 10px; object-fit: contain; }
 .qr { background: #fff; border-radius: 12px; padding: 8px; width: 160px; } .qr svg { display: block; width: 100%; height: auto; }
+
+/* ===== Halloween-tema (velges i admin) ===== */
+:root[data-theme="halloween"] {
+  --bg: #120a1f; --panel: #1f1233; --blue: #4a1d7a; --blue-hi: #6b2fb0;
+  --gold: #ff7518; --text: #f7eeff; --muted: #b9a3d9; --ok: #52c41a; --bad: #d62839;
+  --line: #5b2d96; --deep: #190c2b; --field: #150a26; --used: #241238; --good-bg: #1c3a14;
+}
+html[data-theme="halloween"] body {
+  background:
+    radial-gradient(circle at 90% 12%, #ffd27a30 0 3.2rem, #ffd27a12 3.3rem 7rem, transparent 8rem),
+    radial-gradient(ellipse 90% 28% at 50% 108%, #5b2d9677, transparent 70%),
+    var(--bg);
+  background-attachment: fixed;
+}
+html[data-theme="halloween"] .logo { color: var(--gold); text-shadow: 2px 2px 0 #000, 0 0 18px #ff751899; }
+html[data-theme="halloween"] .logo::before { content: "🎃 "; }
+html[data-theme="halloween"] .logo::after { content: " 👻"; }
+html[data-theme="halloween"] .board .cat { background: linear-gradient(180deg, #5a2496, #3b1766); border-bottom: 3px solid var(--gold); }
+html[data-theme="halloween"] .board .cell { background: linear-gradient(180deg, #7a38c8, #55208f); color: var(--gold); text-shadow: 2px 2px 0 #000, 0 0 12px #ff751866; box-shadow: inset 0 0 0 1px #ffffff18; }
+html[data-theme="halloween"] .board .cell.used { background: var(--used); color: transparent; text-shadow: none; box-shadow: none; }
+html[data-theme="halloween"] .score { background: linear-gradient(180deg, #2a1647, #1f1233); }
+html[data-theme="halloween"] #overlay { background: radial-gradient(ellipse at center, #5a2496 0, #3b1766 45%, #1a0b2e 100%); }
+html[data-theme="halloween"] #flip.full { background: #3b1766; }
+html[data-theme="halloween"] #overlay .q { text-shadow: 2px 2px 0 #000, 0 0 22px #b48cff55; }
+html[data-theme="halloween"] .dd { box-shadow: 0 0 40px #ff7518aa; }
+html[data-theme="halloween"] #buzz.ready::before { content: "🎃"; display: block; font-size: .55em; line-height: 1.1; }
+html[data-theme="halloween"] #buzz.ready { background: #ff7518; color: #1a0b00; box-shadow: 0 10px 0 #a8480a, 0 0 40px #ff751888; }
+html[data-theme="halloween"] #buzz.ready:active { box-shadow: 0 2px 0 #a8480a; }
+html[data-theme="halloween"] .tabs button.active, html[data-theme="halloween"] .roundbar button.active, html[data-theme="halloween"] .btabs button.active { box-shadow: 0 0 14px #ff751877; }
+
+/* Dekor: spindelvev i øvre hjørner (også i spørsmålsvisningen) og flaggermus som flyr over skjermen */
+html[data-theme="halloween"] body::before, html[data-theme="halloween"] body::after,
+html[data-theme="halloween"] #overlay::before, html[data-theme="halloween"] #overlay::after {
+  content: ""; position: fixed; top: 0; width: clamp(110px, 16vw, 230px); aspect-ratio: 1; opacity: .38; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20200%20200%27%3E%3Cpath%20d%3D%27M0%200L200.0%200.0M0%200L193.2%2051.8M0%200L173.2%20100.0M0%200L141.4%20141.4M0%200L100.0%20173.2M0%200L51.8%20193.2M0%200L0.0%20200.0M45.0%200.0Q38.4%205.1%2043.5%2011.6Q35.8%2014.8%2039.0%2022.5Q30.7%2023.6%2031.8%2031.8Q23.6%2030.7%2022.5%2039.0Q14.8%2035.8%2011.6%2043.5Q5.1%2038.4%200.0%2045.0M85.0%200.0Q72.5%209.5%2082.1%2022.0Q67.5%2028.0%2073.6%2042.5Q58.0%2044.5%2060.1%2060.1Q44.5%2058.0%2042.5%2073.6Q28.0%2067.5%2022.0%2082.1Q9.5%2072.5%200.0%2085.0M125.0%200.0Q106.6%2014.0%20120.7%2032.4Q99.3%2041.1%20108.3%2062.5Q85.3%2065.4%2088.4%2088.4Q65.4%2085.3%2062.5%20108.3Q41.1%2099.3%2032.4%20120.7Q14.0%20106.6%200.0%20125.0M165.0%200.0Q140.7%2018.5%20159.4%2042.7Q131.1%2054.3%20142.9%2082.5Q112.6%2086.4%20116.7%20116.7Q86.4%20112.6%2082.5%20142.9Q54.3%20131.1%2042.7%20159.4Q18.5%20140.7%200.0%20165.0M200.0%200.0Q170.5%2022.5%20193.2%2051.8Q158.9%2065.8%20173.2%20100.0Q136.5%20104.7%20141.4%20141.4Q104.7%20136.5%20100.0%20173.2Q65.8%20158.9%2051.8%20193.2Q22.5%20170.5%200.0%20200.0%27%20fill%3D%27none%27%20stroke%3D%27%23d9c2ff%27%20stroke-width%3D%271.4%27%20stroke-linecap%3D%27round%27%2F%3E%3C%2Fsvg%3E") center / contain no-repeat; z-index: 1;
+}
+html[data-theme="halloween"] body::before, html[data-theme="halloween"] #overlay::before { left: 0; }
+html[data-theme="halloween"] body::after, html[data-theme="halloween"] #overlay::after { right: 0; transform: scaleX(-1); }
+html[data-theme="halloween"] #overlay::before, html[data-theme="halloween"] #overlay::after { position: absolute; z-index: 0; }
+:root[data-theme="halloween"]::before, :root[data-theme="halloween"]::after {
+  content: ""; position: fixed; left: 0; pointer-events: none; z-index: 15; opacity: .32;
+  background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%2050%27%3E%3Cpath%20fill%3D%27%23b48cff%27%20d%3D%27M50%2018C46%2010%2040%206%2034%206C30%2014%2022%2014%2014%2010C16%2018%208%2028%202%2032C14%2030%2020%2034%2026%2042C32%2036%2038%2036%2042%2042C44%2036%2046%2032%2050%2036C54%2032%2056%2036%2058%2042C62%2036%2068%2036%2074%2042C80%2034%2086%2030%2098%2032C92%2028%2084%2018%2086%2010C78%2014%2070%2014%2066%206C60%206%2054%2010%2050%2018Z%27%2F%3E%3C%2Fsvg%3E") center / contain no-repeat; width: 64px; height: 32px; animation: bat-fly 17s linear infinite;
+}
+:root[data-theme="halloween"]::after { width: 42px; height: 21px; opacity: .22; animation-duration: 23s; animation-delay: -9s; animation-name: bat-fly2; }
+@keyframes bat-fly { 0% { transform: translate(-90px, 12vh); } 25% { transform: translate(25vw, 5vh) scaleY(.8); } 50% { transform: translate(55vw, 16vh); } 75% { transform: translate(80vw, 7vh) scaleY(.8); } 100% { transform: translate(110vw, 14vh); } }
+@keyframes bat-fly2 { 0% { transform: translate(110vw, 30vh) scaleX(-1); } 33% { transform: translate(65vw, 22vh) scaleX(-1) scaleY(.8); } 66% { transform: translate(30vw, 34vh) scaleX(-1); } 100% { transform: translate(-90px, 26vh) scaleX(-1); } }
+@media (prefers-reduced-motion: reduce) { :root[data-theme="halloween"]::before, :root[data-theme="halloween"]::after { animation: none; transform: translate(70vw, 10vh); } }
+
+
+/* ===== Spark NTNU-tema (velges i admin, heter «Sparkordy»): oransje #EE7623/#F28C1C på kremgul #ECE0AC, logo = Spark-stjernen (/spark-logo.svg) ===== */
+:root[data-theme="spark"] {
+  --bg: #ece0ac; --panel: #f5edc9; --blue: #e0d08f; --blue-hi: #f28c1c;
+  --gold: #ee7623; --text: #1f1a0a; --muted: #6b6240; --ok: #15803d; --bad: #c81e1e;
+  --line: #c9b873; --deep: #e3d59b; --field: #f7f1d6; --used: #d9ca90; --good-bg: #cfe9b6;
+}
+html[data-theme="spark"] body {
+  background:
+    radial-gradient(ellipse 70% 40% at 100% 0%, #f28c1c33, transparent 70%),
+    radial-gradient(ellipse 90% 30% at 50% 110%, #ee762330, transparent 70%),
+    var(--bg);
+  background-attachment: fixed;
+}
+html[data-theme="spark"] .logo { color: #1f1a0a; text-shadow: none; }
+html[data-theme="spark"] .logo::before, html[data-theme="spark"] .logo::after {
+  content: ""; display: inline-block; width: .8em; height: .8em; vertical-align: -.05em; background: url("/spark-logo.svg") center / contain no-repeat;
+}
+html[data-theme="spark"] .logo::before { margin-right: .3em; }
+html[data-theme="spark"] .logo::after { margin-left: .3em; }
+html[data-theme="spark"] .muted { color: #6b6240; }
+html[data-theme="spark"] .board .cat { background: linear-gradient(180deg, #e8d99b, #dccb86); color: #1f1a0a; border-bottom: 3px solid var(--gold); }
+html[data-theme="spark"] .board .cell { background: linear-gradient(180deg, #f5873a, #ee7623 55%, #e06a1a); color: #d1de7e; -webkit-text-stroke: .07em #4a2200; paint-order: stroke fill; text-shadow: 0 .06em 0 #4a2200, 0 0 .5em #4a220055; box-shadow: inset 0 0 0 1px #ffffff40, 0 3px 0 #b65c06; }
+html[data-theme="spark"] .board .cell.used { background: var(--used); color: transparent; -webkit-text-stroke: 0; text-shadow: none; box-shadow: none; }
+html[data-theme="spark"] .score { background: linear-gradient(180deg, #f8f2d4, #f0e6b5); color: #1f1a0a; }
+html[data-theme="spark"] .score .v { color: #a24d04; }
+html[data-theme="spark"] .score .v.neg { color: #c81e1e; }
+html[data-theme="spark"] #overlay { background: radial-gradient(ellipse at center, #f5edc9 0, #ece0ac 55%, #dccb86 100%); color: #1f1a0a; }
+html[data-theme="spark"] #flip { background: #ee7623; color: #d1de7e; -webkit-text-stroke: .07em #4a2200; paint-order: stroke fill; text-shadow: 0 .06em 0 #4a2200; }
+html[data-theme="spark"] #flip.full { background: #ee7623; }
+html[data-theme="spark"] #overlay .q { text-shadow: none; color: #1f1a0a; }
+html[data-theme="spark"] #overlay .meta, html[data-theme="spark"] .tnum { color: #a24d04; }
+html[data-theme="spark"] #overlay .a { color: #15803d; }
+html[data-theme="spark"] .dd { color: #1a1000; box-shadow: 0 0 40px #f28c1caa; }
+html[data-theme="spark"] .tbar { background: #d9ca90; }
+html[data-theme="spark"] .tbar i { background: var(--gold); }
+html[data-theme="spark"] .tbar.low i { background: var(--bad); }
+html[data-theme="spark"] #buzz.ready::before { content: ""; display: block; width: .55em; height: .55em; margin: 0 auto .1em; background: url("/spark-logo.svg") center / contain no-repeat; filter: brightness(0) saturate(100%); opacity: .8; }
+html[data-theme="spark"] #buzz.ready { background: #f28c1c; color: #1a1000; box-shadow: 0 10px 0 #b65c06, 0 0 40px #f28c1c88; }
+html[data-theme="spark"] #buzz.ready:active { box-shadow: 0 2px 0 #b65c06; }
+html[data-theme="spark"] button { color: #1f1a0a; }
+html[data-theme="spark"] button.gold { background: #f28c1c; color: #1a1000; }
+html[data-theme="spark"] button.ok, html[data-theme="spark"] button.bad { color: #fff; }
+html[data-theme="spark"] .tabs button.active, html[data-theme="spark"] .roundbar button.active, html[data-theme="spark"] .btabs button.active { box-shadow: 0 0 14px #f28c1c99; }
+
+/* Dekor: store, svake Spark-stjerner i øvre hjørner som roterer sakte (også bak spørsmålsvisningen) */
+html[data-theme="spark"] body::before, html[data-theme="spark"] body::after,
+html[data-theme="spark"] #overlay::before, html[data-theme="spark"] #overlay::after {
+  content: ""; position: fixed; top: -6vmin; width: clamp(140px, 24vmin, 340px); aspect-ratio: 1; opacity: .16; pointer-events: none;
+  background: url("/spark-logo.svg") center / contain no-repeat; z-index: 1; animation: spark-spin 90s linear infinite;
+}
+html[data-theme="spark"] body::before, html[data-theme="spark"] #overlay::before { left: -6vmin; }
+html[data-theme="spark"] body::after, html[data-theme="spark"] #overlay::after { right: -6vmin; animation-direction: reverse; }
+html[data-theme="spark"] #overlay::before, html[data-theme="spark"] #overlay::after { position: absolute; z-index: 0; }
+@keyframes spark-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { html[data-theme="spark"] body::before, html[data-theme="spark"] body::after, html[data-theme="spark"] #overlay::before, html[data-theme="spark"] #overlay::after { animation: none; } }

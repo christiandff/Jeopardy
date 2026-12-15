@@ -76,6 +76,19 @@ describe('musikk-ruter: status og stopp', () => {
     p.close();
   });
 
+  it('feil svar, andre lag igjen → sangen fortsetter når buzzerne åpnes', async () => {
+    await reset();
+    const a = await mkPlayer(srv, 'A2'), b = await mkPlayer(srv, 'B2');
+    admin.act('start'); admin.act('select', { c: 0, r: 0 }); await admin.waitState(s => s.current);
+    admin.act('open'); await admin.waitState(s => s.current.phase === 'open');
+    a.buzz(); await admin.waitState(s => s.current.answering === a.id);
+    assert.equal(admin.state.current.media.playing, false, 'pauset av buzz');
+    admin.act('wrong', { who: a.id });
+    await admin.waitState(s => s.current.phase === 'open');
+    assert.equal(admin.state.current.media.playing, true, 'sangen fortsetter for de andre');
+    a.close(); b.close();
+  });
+
   it('svar-tiden går ut for siste lag → svaret vises og musikken stoppes', async () => {
     await reset();
     const p = await mkPlayer(srv, 'Treg');
@@ -134,7 +147,7 @@ describe('skadet state.json', () => {
     let srv = await startServer({ dir });
     let a = await mkAdmin(srv);
     assert.equal(a.state.round, 0); assert.equal(a.state.started, false); assert.equal(a.state.chooser, null);
-    assert.deepEqual(a.state.settings, { buzzSecs: 15, answerSecs: 0, chooserFirst: false, mode: 'buzzer', penalty: true, doubles: 0 }); // doubles: standard fra DEFAULT_DOUBLES i testmiljøet
+    assert.deepEqual(a.state.settings, { buzzSecs: 15, answerSecs: 0, chooserFirst: false, mode: 'buzzer', penalty: true, theme: 'classic', doubles: 0 }); // doubles: standard fra DEFAULT_DOUBLES i testmiljøet
     assert.deepEqual(a.state.players.map(p => [p.id, p.score]).sort(), [['a', 120], ['b', 0]]);
     assert.ok(a.state.players.every(p => typeof p.name === 'string' && p.name.length <= 20));
     a.act('start'); await a.waitState(s => s.started);

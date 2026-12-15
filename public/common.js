@@ -24,6 +24,15 @@ function connect(hello, onMessage) {
   addEventListener('online', wake);
   return { send: m => ws && ws.readyState === 1 && ws.send(JSON.stringify(m)) };
 }
+// Tema (classic/halloween) styres fra admin og følger state-meldingene
+const applyTheme = s => { const t = s && s.settings && ['halloween', 'spark'].includes(s.settings.theme) ? s.settings.theme : 'classic'; if (document.documentElement.dataset.theme !== t) document.documentElement.dataset.theme = t;
+  // Spark-temaet heter «Sparkordy»: bytter navnet i logoene (originalteksten huskes så det kan byttes tilbake)
+  for (const el of document.querySelectorAll('.logo')) {
+    if (el.dataset.orig === undefined) el.dataset.orig = el.textContent;
+    const txt = t === 'spark' ? el.dataset.orig.replace(/Jeopardy/g, 'Sparkordy') : el.dataset.orig;
+    if (el.textContent !== txt) el.textContent = txt;
+  }
+  const ttl = document.title; if (t === 'spark') document.title = ttl.replace('Jeopardy', 'Sparkordy'); else document.title = ttl.replace('Sparkordy', 'Jeopardy'); };
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // Skriver spørsmålet bokstav for bokstav i elementet som `sel` peker på. Klientene bygger siden på nytt ved hver state-melding,
@@ -46,4 +55,5 @@ function typeQ(sel, text, key, ready = () => true, ms = 35) {
 }
 
 async function loadJoin() { return (await fetch('/api/join')).json(); }
-const imgTag = (n, cls = 'clue-img') => n ? `<img class="${cls}" src="/uploads/${esc(n)}" alt="">` : '';
+const VIDEO_MIME = { mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime' };
+const imgTag =(n, cls = 'clue-img') => n ? `<img class="${cls}" src="/uploads/${esc(n)}" alt="">` : '';

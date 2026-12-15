@@ -43,7 +43,7 @@ describe('spillregler', () => {
     assert.ok(d.state.current.q, 'storskjermen får spørsmålet med en gang');
     d.send({ type: 'display', action: 'flipDone' });
     await p.waitState(s => s.current.phase === 'open');
-    assert.ok(p.state.current.q);
+    assert.equal(p.state.current.q, undefined, 'spørsmålet vises aldri på spillernes telefoner');
     assert.equal(p.state.current.pending, false);
     d.close(); closeAll();
   });
@@ -98,6 +98,21 @@ describe('spillregler', () => {
     admin.act('wrong'); await admin.waitState(s => s.current.lockedOut.includes(a.id));
     assert.equal(score('A'), 0, 'ingen minuspoeng når det er skrudd av');
     admin.act('setTimers', { buzzSecs: 0, answerSecs: 0, chooserFirst: false, penalty: true });
+    closeAll();
+  });
+
+  it('Halloween-tema: velges i admin, ugyldig verdi ignoreres, og spillere får temaet', async () => {
+    const [p] = await open('Tema');
+    assert.equal(p.state.settings.theme, 'classic');
+    admin.act('setTimers', { buzzSecs: 0, answerSecs: 0, chooserFirst: false, theme: 'halloween' });
+    await p.waitState(s => s.settings.theme === 'halloween');
+    admin.act('setTimers', { buzzSecs: 0, answerSecs: 0, chooserFirst: false, theme: 'ugyldig' });
+    await admin.waitState(s => s.settings.theme === 'halloween'); await sleep(100);
+    assert.equal(admin.state.settings.theme, 'halloween');
+    admin.act('setTimers', { buzzSecs: 0, answerSecs: 0, chooserFirst: false, theme: 'spark' });
+    await p.waitState(s => s.settings.theme === 'spark');
+    admin.act('setTimers', { buzzSecs: 0, answerSecs: 0, chooserFirst: false, theme: 'classic' });
+    await p.waitState(s => s.settings.theme === 'classic');
     closeAll();
   });
 
@@ -379,9 +394,9 @@ describe('YouTube-ruter', () => {
   it('avspilling styres fra admin og pauses når noen buzzer', async () => {
     const p = await mkPlayer(srv, 'Buzzer');
     const media = () => admin.state.current.media;
-    assert.equal(admin.state.current.phase, 'read');
-    admin.act('mediaPlay'); await admin.waitState(s => s.current.media.playing);
-    await p.waitState(s => s.current.media.playing && s.current.phase === 'open'); // buzzerne åpner når musikken starter
+    // sangen starter av seg selv etter flip, og buzzerne åpnes samtidig
+    await admin.waitState(s => s.current.media.playing);
+    await p.waitState(s => s.current.media.playing && s.current.phase === 'open');
     assert.equal(p.state.current.hasYt, true);
     admin.act('mediaPause'); await admin.waitState(s => !s.current.media.playing);
     admin.act('mediaRestart'); await admin.waitState(s => s.current.media.playing && s.current.media.nonce === 1);

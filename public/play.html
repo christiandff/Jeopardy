@@ -2,7 +2,7 @@
 <html lang="no">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Jeopardy – Spiller</title>
 <link rel="stylesheet" href="/style.css">
 <style>
@@ -16,6 +16,10 @@
   .clue .meta { color: var(--gold); font-weight: 800; text-transform: uppercase; font-size: .9rem; }
   .clue .q { font-size: 1.4rem; font-weight: 700; margin-top: 8px; }
   .clue .a { margin-top: 12px; color: var(--ok); font-weight: 800; font-size: 1.2rem; }
+  /* Låst på mobil: ingen zoom (dobbelttrykk/klyp), ingen tekstmarkering, ingen dra-for-å-oppdatere */
+  html, body { touch-action: pan-y; overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
+  body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  input { -webkit-user-select: text; user-select: text; }
   #buzz { flex: 1; min-height: 40dvh; border-radius: 50%; aspect-ratio: 1; max-height: 60vw; align-self: center;
     width: min(80vw, 340px); font-size: 2rem; font-weight: 900; letter-spacing: .05em; background: var(--bad);
     box-shadow: 0 10px 0 #8e1f14; transition: transform .05s; touch-action: manipulation; }
@@ -70,6 +74,14 @@
 
 <script src="/common.js"></script>
 <script>
+// iOS Safari ignorerer user-scalable=no: blokker klyp-zoom og dobbelttrykk-zoom manuelt
+['gesturestart', 'gesturechange', 'gestureend', 'dblclick'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
+let lastTouchEnd = 0;
+document.addEventListener('touchend', e => { const n = Date.now(); if (n - lastTouchEnd < 350 && e.target.tagName !== 'INPUT') e.preventDefault(); lastTouchEnd = n; }, { passive: false });
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+document.addEventListener('contextmenu', e => e.preventDefault());
+</script>
+<script>
 let pid = localStorage.getItem('jp_pid');
 let myName = localStorage.getItem('jp_name') || '';
 let state = null;
@@ -88,7 +100,7 @@ const conn = connect(() => ({ role: 'player', pid, name: myName }), msg => {
   } else if (msg.type === 'kicked') {
     localStorage.removeItem('jp_pid'); pid = null; location.reload();
   } else if (msg.type === 'state') {
-    state = msg.state; render();
+    state = msg.state; applyTheme(state); render();
   }
 });
 
@@ -107,7 +119,7 @@ function howtoSteps(st) {
     turns
       ? { ico: '🙋', h: 'Tur for tur', p: 'Lagene bytter på å velge rute og svare. Når det er din tur, svarer du uten å buzze. Du ser «DIN TUR!» på mobilen.' }
       : { ico: '🔔', h: 'Buzz!', p: 'Når spørsmålet har dukket opp, blir knappen grønn. Trykk så fort du kan. Den som trykker først, får svare.' },
-    { ico: '✔✘', h: 'Poeng og stjeling', p: 'Riktig svar gir poeng. ' + (st && st.penalty === false ? 'Svarer du feil, er du utestengt på spørsmålet' : 'Svarer du feil, mister du halvparten av poengene (og er utestengt på spørsmålet)') + ', og så åpnes buzzeren: alle de andre kan trykke og stjele poengene!' },
+    { ico: '✔✘', h: st && st.steal === false ? 'Poeng' : 'Poeng og stjeling', p: 'Riktig svar gir poeng. ' + (st && st.penalty === false ? 'Svarer du feil, er du utestengt på spørsmålet' : 'Svarer du feil, mister du halvparten av poengene (og er utestengt på spørsmålet)') + (st && st.steal === false ? '. Ingen andre får prøve – fasiten vises.' : ', og så åpnes buzzeren: alle de andre kan trykke og stjele poengene!') },
     { ico: '⭐', h: 'Lurt å vite', p: 'Noen ruter gir dobbel poengsum, og de er skjult.'
       + (turns ? ' Etter hvert spørsmål er det neste lag sin tur.'
         : st && st.chooserFirst ? ' Laget som velger en rute, får svare først.' : ' Den som svarer riktig, velger neste rute.') },
@@ -175,8 +187,7 @@ function render() {
     buzz.textContent = 'Venter';
   } else {
     $('clue').innerHTML = `<div class="clue">${cur.double ? '<div class="dd">⭐ Dobbel poengsum! ⭐</div>' : ''}<div class="meta">${esc(cur.category)} · ${cur.value}</div>
-      <div class="q">${cur.pending ? '👀 Se på storskjermen…' : cur.q ? '' : cur.hasYt ? '🎵 Hør på storskjermen!' : ''}</div>${imgTag(cur.img)}${cur.a ? `<div class="a">Svar: ${esc(cur.a)}</div>${imgTag(cur.aImg)}` : ''}</div>`;
-    if (cur.q) typeQ('#clue .q', cur.q, state.round + ':' + cur.c + ':' + cur.r);
+      <div class="q">${cur.hasYt && !cur.pending ? '🎵 Hør på storskjermen!' : '👀 Se på storskjermen…'}</div>${cur.a ? `<div class="a">Svar: ${esc(cur.a)}</div>${imgTag(cur.aImg)}` : ''}</div>`;
     const locked = cur.lockedOut.includes(pid);
     if (cur.phase === 'read') { buzz.textContent = 'Vent…'; status = 'Spørsmålet leses opp'; }
     else if (cur.phase === 'open') {

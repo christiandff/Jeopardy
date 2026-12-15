@@ -4,10 +4,14 @@ const os = require('os');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { Transform, pipeline } = require('stream');
 const { WebSocketServer } = require('ws');
 const QRCode = require('qrcode');
 
 const PORT = process.env.PORT || 3000;
+const THEMES = ['classic', 'halloween', 'spark'];
+const MUSIC_BUZZ_SECS = Number(process.env.MUSIC_BUZZ_SECS) > 0 ? Number(process.env.MUSIC_BUZZ_SECS) : 30;
+const QUESTION_BUZZ_SECS = Number(process.env.QUESTION_BUZZ_SECS) > 0 ? Number(process.env.QUESTION_BUZZ_SECS) : 20;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin';
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, 'data'));
 const QUIET = !!process.env.QUIET;
@@ -34,6 +38,10 @@ function refreshAudio() {
 }
 refreshAudio();
 const IMG_TYPES = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/gif': '.gif', 'image/webp': '.webp' };
+// .mov lagres som .mp4: samme beholderfamilie, og nettleseren spiller den hvis kodeken er H.264
+const VIDEO_TYPES = { 'video/mp4': '.mp4', 'video/webm': '.webm', 'video/quicktime': '.mp4' };
+const VIDEO_MAX = 500 * 1024 * 1024;
+const MAX_VIDEOS = 10; // per spørsmål og per svar
 
 // Skriv til midlertidig fil og gi den nytt navn, så en krasj midt i skrivingen aldri gir en halv fil
 function writeFileAtomic(file, data) {
@@ -43,6 +51,18 @@ function writeFileAtomic(file, data) {
 }
 
 // ---------- Board ----------
+// Videoer ligger i listene vids (spørsmål) og aVids (svar). Eldre brett hadde feltene vid, aVid og aVid2.
+function normalizeVideos(boards) {
+  for (const b of Array.isArray(boards) ? boards : [])
+    for (const c of Array.isArray(b?.categories) ? b.categories : [])
+      for (const k of Array.isArray(c?.clues) ? c.clues : []) {
+        if (!k || typeof k !== 'object') continue;
+        k.vids = Array.isArray(k.vids) ? k.vids.filter(Boolean) : [k.vid].filter(Boolean);
+        k.aVids = Array.isArray(k.aVids) ? k.aVids.filter(Boolean) : [k.aVid, k.aVid2].filter(Boolean);
+        delete k.vid; delete k.aVid; delete k.aVid2;
+      }
+  return boards;
+}
 const DEFAULT_ROUND_2 = [
   ['Historie', [
     ['Året andre verdenskrig sluttet i Europa', '1945'], ['Faraoen med den gylne dødsmasken', 'Tutankhamon'],
@@ -119,6 +139,7 @@ function loadBoards() {
     }
   }
   if (!boards) boards = [defaultBoard(0), defaultBoard(1)];
+  normalizeVideos(boards);
   saveBoards(boards);
   return boards;
 }
@@ -141,7 +162,7 @@ const game = {
   started: false,   // false = lobby/hovedmeny
   current: null,    // {c,r,phase,answering,lockedOut[],deadline}
   chooser: null,    // player id that picks next clue
-  settings: { buzzSecs: 15, answerSecs: 10, chooserFirst: false, mode: 'buzzer', penalty: true, doubles: DEFAULT_DOUBLES },
+  settings: { buzzSecs: 15, answerSecs: 10, chooserFirst: false, mode: 'buzzer', penalty: true, steal: true, theme: 'classic', doubles: DEFAULT_DOUBLES },
   doubles: {},      // round -> ["c-r", …] hvilke ruter som er dobbel poengsum (skjult for spillerne)
   event: { seq: 0, type: null },   // brukes av storskjermen til lyder
   timer: null,
@@ -176,7 +197,7 @@ function loadState() {
     const st = isObj(s.settings) ? s.settings : {};
     const secsOr = (v, d) => (v !== null && v !== '' && Number.isFinite(Number(v))) ? Math.max(0, Math.min(120, Math.round(Number(v)))) : d;
     const dbl = Number(st.doubles);
-    game.settings = { buzzSecs: secsOr(st.buzzSecs, 15), answerSecs: secsOr(st.answerSecs, 10), chooserFirst: st.chooserFirst === true, mode: st.mode === 'turns' || st.mode === 'pick' ? 'turns' : 'buzzer', penalty: st.penalty !== false,
+    game.settings = { buzzSecs: secsOr(st.buzzSecs, 15), answerSecs: secsOr(st.answerSecs, 10), chooserFirst: st.chooserFirst === true, mode: st.mode === 'turns' || st.mode === 'pick' ? 'turns' : 'buzzer', penalty: st.penalty !== false, steal: st.steal !== false, theme: THEMES.includes(st.theme) ? st.theme : 'classic',
       doubles: st.doubles !== null && st.doubles !== '' && Number.isFinite(dbl) ? Math.max(0, Math.min(5, Math.round(dbl))) : DEFAULT_DOUBLES };
     game.doubles = {};
     if (isObj(s.doubles)) for (const [k, v] of Object.entries(s.doubles)) {
@@ -232,18 +253,39 @@ function startTimer(secs, onExpire) {
 // Alle veier til «svar vist» går hit: stopper timer og musikk (ellers spilte sangen videre etter at tiden var ute)
 function revealClue(cur) {
   clearTimer();
+  const first = cur.phase !== 'revealed';
   cur.phase = 'revealed'; cur.answering = null; cur.deadline = null; cur.media.playing = false;
+  if (!first) return;
+  // Spørsmålets video tas ikke med inn i svaret: første svarvideo starter, eller ingen video vises
+  if (videosOf(clueAt(cur.c, cur.r), 'a').length) playVideo(cur, 'a', 0, true);
+  else Object.assign(cur.video, { side: null, i: 0, playing: false });
 }
+// Video (egne filer) spilles på storskjermen. side: q = spørsmål, a = svar (null = ingen vises), i = nummer i listen
+const videosOf = (clue, side) => (side === 'a' ? clue.aVids : side === 'q' ? clue.vids : null) || [];
+function playVideo(cur, side, i, fromStart) {
+  const v = cur.video;
+  if (fromStart || v.side !== side || v.i !== i || v.ended || v.error) v.nonce++; // ny nonce = start fra begynnelsen
+  Object.assign(v, { side, i, playing: true, ended: false, error: false });
+}
+// Ruter med lyd/film: musikk-tid på buzzerne, og ingen tenkemusikk
+const hasMedia = clue => !!(clue.yt || videosOf(clue, 'q').length);
 function openBuzzers() {
   const cur = game.current;
   cur.phase = 'open'; cur.answering = null; cur.first = false;
-  startTimer(game.settings.buzzSecs, () => { revealClue(cur); emit('timeout'); });
+  // Første buzzer-runde: 30 sekunder for musikk, 20 for vanlige spørsmål (spørsmålsteksten skrives sakte over de 20 sekundene).
+  // Stjeling (etter feil svar) bruker vanlig tid fra innstillingene.
+  const first = !cur.lockedOut.length;
+  // Ruter med video i spørsmålet har ingen nedtelling her: admin må rekke å vise alle videoene, og velger selv «Vis svar»
+  const secs = !(game.settings.buzzSecs > 0) || videosOf(clueAt(cur.c, cur.r), 'q').length ? 0 : first ? (hasMedia(clueAt(cur.c, cur.r)) ? MUSIC_BUZZ_SECS : QUESTION_BUZZ_SECS) : game.settings.buzzSecs;
+  startTimer(secs, () => { revealClue(cur); emit('timeout'); });
 }
 // Storskjermen har vist ruten ferdig: spørsmålet slippes til spillerne og buzzerne åpnes
 function showClue(cur) {
   if (!cur.pending) return;
   cur.pending = false;
-  if (game.settings.mode === 'buzzer' && cur.phase === 'read' && !clueAt(cur.c, cur.r).yt) openBuzzers();
+  if (clueAt(cur.c, cur.r).yt) { cur.media.playing = true; cur.media.error = null; openWithMusic(cur); } // sangen starter av seg selv etter flip
+  else if (videosOf(clueAt(cur.c, cur.r), 'q').length) { playVideo(cur, 'q', 0, true); openWithMusic(cur); }
+  else if (game.settings.mode === 'buzzer' && cur.phase === 'read') openBuzzers();
 }
 // Musikken startes: buzzerne åpnes samtidig (og spørsmålet slippes til spillerne hvis det ennå ikke er vist)
 function openWithMusic(cur) {
@@ -257,9 +299,14 @@ function markWrong(type = 'wrong') {
   cur.lockedOut.push(cur.answering);
   cur.answering = null;
   emit(type);
+  if (!game.settings.steal) return revealClue(cur); // uten stjeling: feil svar går rett til fasiten
   const remaining = Object.values(game.players).filter(x => x.connected && !cur.lockedOut.includes(x.id));
-  if (remaining.length) openBuzzers();
-  else revealClue(cur);
+  if (remaining.length) {
+    if (clueAt(cur.c, cur.r).yt && !cur.media.error) cur.media.playing = true; // sangen fortsetter der den stoppet
+    const v = cur.video;
+    if (v.side === 'q' && !v.error && !v.ended) v.playing = true; // videoen likeså
+    openBuzzers();
+  } else revealClue(cur);
 }
 
 function publicState() {
@@ -282,16 +329,17 @@ function publicState() {
       id: p.id, name: p.name, score: p.score, connected: p.connected,
     })),
     chooser: game.chooser,
-    settings: { mode: game.settings.mode, penalty: game.settings.penalty, chooserFirst: game.settings.chooserFirst }, // vises i «Slik spiller du»
+    settings: { mode: game.settings.mode, penalty: game.settings.penalty, steal: game.settings.steal, chooserFirst: game.settings.chooserFirst, theme: game.settings.theme }, // vises i «Slik spiller du»
     current: cur && {
       c: cur.c, r: cur.r, phase: cur.phase, answering: cur.answering,
       lockedOut: cur.lockedOut, first: !!cur.first, value: clueValue(cur), double: !!cur.double, deadline: cur.deadline, timerTotal: cur.timerTotal,
       category: curBoard().categories[cur.c].name,
       pending: !!cur.pending, // storskjermen har ikke vist ruten ferdig ennå: spørsmålet holdes igjen fra spillerne
-      q: cur.pending ? undefined : clue.q,
+      // spørsmål og bilde sendes bare til storskjerm og admin (se displayState/adminState), ikke til spillerne
       hasYt: !cur.pending && !!clue.yt,
       media: cur.media,
-      img: cur.pending ? undefined : clue.img || undefined,
+      hasVid: !cur.pending && !!videosOf(clue, 'q').length,
+      video: cur.video,
       aImg: cur.phase === 'revealed' ? clue.aImg || undefined : undefined,
       a: cur.phase === 'revealed' ? clue.a : undefined,
     },
@@ -300,7 +348,12 @@ function publicState() {
 // Storskjermen får video-ID (spillerne får den ikke, så de ikke kan slå opp sangen)
 function displayState() {
   const s = publicState();
-  if (game.current) { const cl = clueAt(game.current.c, game.current.r); Object.assign(s.current, { q: cl.q, hasYt: !!cl.yt, img: cl.img || undefined, yt: ytInfo(cl) }); }
+  if (game.current) {
+    const cl = clueAt(game.current.c, game.current.r);
+    Object.assign(s.current, { q: cl.q, hasYt: !!cl.yt, img: cl.img || undefined, imgTiles: cl.imgTiles !== false, yt: ytInfo(cl),
+      hasVid: !!videosOf(cl, 'q').length, vids: videosOf(cl, 'q'),
+      aVids: game.current.phase === 'revealed' ? videosOf(cl, 'a') : [] });
+  }
   return s;
 }
 function adminState() {
@@ -312,6 +365,7 @@ function adminState() {
     const cl = clueAt(game.current.c, game.current.r);
     s.current.a = cl.a; s.current.aImg = cl.aImg || undefined; s.current.yt = ytInfo(cl);
     s.current.q = cl.q; s.current.hasYt = !!cl.yt; s.current.img = cl.img || undefined;
+    s.current.vids = videosOf(cl, 'q'); s.current.aVids = videosOf(cl, 'a'); s.current.hasVid = !!s.current.vids.length;
   }
   s.fullBoard = { boards };
   return s;
@@ -358,7 +412,8 @@ function handleAdmin(msg) {
       if (!Number.isInteger(c) || !Number.isInteger(r)) return;
       if (!game.started || cur || game.used[`${c}-${r}`] || !clueAt(c, r)) return;
       ensureDoubles(game.round);
-      game.current = { c, r, phase: 'read', answering: null, lockedOut: [], deadline: null, first: false, media: { playing: false, nonce: 0, error: null, status: null } };
+      game.current = { c, r, phase: 'read', answering: null, lockedOut: [], deadline: null, first: false, media: { playing: false, nonce: 0, error: null, status: null },
+        video: { side: 'q', i: 0, playing: false, nonce: 0, ended: false, error: false, blocked: false } };
       game.current.double = game.doubles[game.round].includes(`${c}-${r}`);
       if (game.current.double) emit('double');
       // Laget som valgte ruten får første sjanse til å svare, uten å buzze
@@ -372,7 +427,7 @@ function handleAdmin(msg) {
         if (turn) {
           const sel = game.current;
           game.chooser = turn.id; sel.turn = turn.id; sel.phase = 'answering'; sel.answering = turn.id; sel.first = true;
-          if (!clueAt(c, r).yt) setTimeout(() => {
+          if (!hasMedia(clueAt(c, r))) setTimeout(() => {
             if (game.current === sel && sel.phase === 'answering' && sel.answering === turn.id) {
               startTimer(game.settings.answerSecs, () => markWrong('timeout')); broadcast();
             }
@@ -400,6 +455,19 @@ function handleAdmin(msg) {
     case 'mediaRestart':
       if (cur && clueAt(cur.c, cur.r).yt) { cur.media.nonce++; cur.media.playing = true; cur.media.error = null; openWithMusic(cur); }
       break;
+    case 'video': {
+      if (!cur) return;
+      const cl = clueAt(cur.c, cur.r);
+      const side = msg.side === 'a' ? 'a' : 'q';
+      const i = msg.i === undefined ? 0 : toInt(msg.i);
+      if (!videosOf(cl, side)[i] || (side === 'a' && cur.phase !== 'revealed')) return; // svarvideoene er hemmelige til svaret vises
+      if (msg.cmd === 'pause') { if (cur.video.side === side && cur.video.i === i) cur.video.playing = false; }
+      else if (msg.cmd === 'play' || msg.cmd === 'restart') {
+        playVideo(cur, side, i, msg.cmd === 'restart');
+        if (side === 'q') openWithMusic(cur);
+      }
+      break;
+    }
     case 'correct': {
       // «who» = laget admin så svare. Har noen andre overtatt i mellomtiden, ignoreres kommandoen (ingen feil poeng).
       if (!cur || !cur.answering || (msg.who && msg.who !== cur.answering)) return;
@@ -430,7 +498,9 @@ function handleAdmin(msg) {
       const doubles = Number.isFinite(dbl) ? Math.max(0, Math.min(5, Math.round(dbl))) : before;
       game.settings = { buzzSecs: clamp(msg.buzzSecs), answerSecs: clamp(msg.answerSecs), chooserFirst: !!msg.chooserFirst, doubles,
         mode: msg.mode === 'turns' || msg.mode === 'buzzer' ? msg.mode : game.settings.mode,
-        penalty: typeof msg.penalty === 'boolean' ? msg.penalty : game.settings.penalty };
+        penalty: typeof msg.penalty === 'boolean' ? msg.penalty : game.settings.penalty,
+        steal: typeof msg.steal === 'boolean' ? msg.steal : game.settings.steal,
+        theme: THEMES.includes(msg.theme) ? msg.theme : game.settings.theme };
       if (doubles !== before) { delete game.doubles[game.round]; if (game.started) ensureDoubles(game.round); } // ny plassering (ikke på brukte ruter)
       break;
     }
@@ -464,7 +534,7 @@ function handlePlayer(info, msg) {
     const cur = game.current;
     const p = game.players[info.pid];
     if (!cur || !p || cur.phase !== 'open' || cur.lockedOut.includes(p.id)) return;
-    cur.answering = p.id; cur.phase = 'answering'; cur.media.playing = false; // musikken pauses når noen buzzer
+    cur.answering = p.id; cur.phase = 'answering'; cur.media.playing = false; cur.video.playing = false; // musikk/video pauses når noen buzzer
     emit('buzz');
     startTimer(game.settings.answerSecs, () => markWrong('timeout'));
   }
@@ -544,6 +614,7 @@ app.post('/api/logout', (req, res) => {
 app.get('/api/me', (req, res) => res.json({ admin: isAdminReq(req) }));
 
 const IMG_NAME = /^[\w-]+\.(png|jpg|gif|webp)$/;
+const VID_NAME = /^[\w-]+\.(mp4|webm)$/;
 
 // Henter YouTube-video-ID fra lenke (watch, youtu.be, embed, shorts, music.youtube.com) eller ren ID.
 // Gir '' for tomt og null for ugyldig.
@@ -580,11 +651,15 @@ function validateBoard(b, prefix = '') {
       const where = `${label}, rute ${ki + 1}`;
       for (const f of ['img', 'aImg'])
         if (k[f] && !IMG_NAME.test(k[f])) errs.push(`${where}: ugyldig bildenavn`);
+      for (const f of ['vids', 'aVids']) {
+        if (k[f]?.some(n => typeof n !== 'string' || !VID_NAME.test(n))) errs.push(`${where}: ugyldig videonavn`);
+        if (k[f]?.length > MAX_VIDEOS) errs.push(`${where}: maks ${MAX_VIDEOS} videoer`);
+      }
       if (!(Number(k.value) > 0)) errs.push(`${where}: poeng må være over 0`);
       if (k.yt && parseYouTubeId(k.yt) === null) errs.push(`${where}: ugyldig YouTube-lenke`);
       if (secs(k.ytEnd) && secs(k.ytEnd) <= secs(k.ytStart)) errs.push(`${where}: slutt-tid må være etter start-tid`);
-      if (!String(k.q || '').trim() && !k.img && !k.yt) errs.push(`${where}: mangler spørsmål`);
-      if (!String(k.a || '').trim() && !k.aImg) errs.push(`${where}: mangler svar`);
+      if (!String(k.q || '').trim() && !k.img && !k.yt && !k.vids?.length) errs.push(`${where}: mangler spørsmål`);
+      if (!String(k.a || '').trim() && !k.aImg && !k.aVids?.length) errs.push(`${where}: mangler svar`);
     });
   });
   return errs;
@@ -594,7 +669,7 @@ function validateBoards(list) {
   return list.flatMap((b, i) => validateBoard(b, list.length > 1 ? `${String(b?.name || '').trim() || 'Brett ' + (i + 1)}: ` : ''));
 }
 function cleanupUploads() {
-  const used = new Set(boards.flatMap(b => b.categories.flatMap(c => c.clues.flatMap(k => [k.img, k.aImg]))).filter(Boolean));
+  const used = new Set(boards.flatMap(b => b.categories.flatMap(c => c.clues.flatMap(k => [k.img, k.aImg, ...(k.vids || []), ...(k.aVids || [])]))).filter(Boolean));
   for (const f of fs.readdirSync(UPLOAD_DIR)) {
     const full = path.join(UPLOAD_DIR, f);
     // behold nylig opplastede filer (kan tilhøre en kladd som ikke er lagret ennå)
@@ -606,7 +681,7 @@ app.post('/api/board', (req, res) => {
   if (!isAdminReq(req)) return res.status(401).json({ error: 'Ikke innlogget' });
   // Godtar {boards:[...]} eller enkeltbrett {categories:[...]} (eldre eksportfiler)
   const list = Array.isArray(req.body?.boards) ? req.body.boards : req.body?.categories ? [{ name: 'Brett 1', categories: req.body.categories }] : null;
-  const errs = validateBoards(list);
+  const errs = validateBoards(normalizeVideos(list));
   if (errs.length) return res.status(400).json({ error: errs.slice(0, 6).join('\n') + (errs.length > 6 ? `\n…og ${errs.length - 6} til` : '') });
   boards = list.map((b, i) => ({
     name: String(b.name || '').trim() || `Brett ${i + 1}`,
@@ -615,6 +690,7 @@ app.post('/api/board', (req, res) => {
       clues: c.clues.map(k => ({
         value: Number(k.value), q: String(k.q || ''), a: String(k.a || ''), img: k.img || '', aImg: k.aImg || '',
         yt: parseYouTubeId(k.yt) || '', ytStart: secs(k.ytStart), ytEnd: secs(k.ytEnd), ytHide: !!k.ytHide,
+        vids: k.vids, aVids: k.aVids, imgTiles: k.imgTiles !== false,
       })),
     })),
   }));
@@ -632,6 +708,28 @@ app.post('/api/upload', express.raw({ type: Object.keys(IMG_TYPES), limit: '10mb
   const name = crypto.randomBytes(8).toString('hex') + ext;
   fs.writeFileSync(path.join(UPLOAD_DIR, name), req.body);
   res.json({ name });
+});
+// Videoer kan være store: skrives rett til disk i stedet for å bufres i minnet
+app.post('/api/upload-video', (req, res, next) => {
+  if (!isAdminReq(req)) return res.status(401).json({ error: 'Ikke innlogget' });
+  const ext = VIDEO_TYPES[req.headers['content-type']];
+  if (!ext) return res.status(400).json({ error: 'Ugyldig videofil (mp4, webm eller mov)' });
+  if (Number(req.headers['content-length']) > VIDEO_MAX) return res.status(413).json({ error: 'Filen er for stor' });
+  const name = crypto.randomBytes(8).toString('hex') + ext;
+  const tmp = path.join(UPLOAD_DIR, name + '.tmp');
+  let size = 0;
+  const limit = new Transform({ transform(chunk, _, cb) {
+    size += chunk.length;
+    cb(size > VIDEO_MAX ? Object.assign(new Error('for stor'), { status: 413 }) : null, chunk);
+  } });
+  pipeline(req, limit, fs.createWriteStream(tmp), err => {
+    if (err || !size) {
+      fs.rmSync(tmp, { force: true });
+      return err ? next(err) : res.status(400).json({ error: 'Tom fil' });
+    }
+    fs.renameSync(tmp, path.join(UPLOAD_DIR, name));
+    res.json({ name });
+  });
 });
 // Kun for lasttesting (settes ikke i vanlig bruk): minne, CPU og antall tilkoblinger
 if (process.env.TEST_STATS) app.get('/__stats', (req, res) => res.json({ mem: process.memoryUsage(), cpu: process.cpuUsage(), sockets: sockets.size, uptime: process.uptime() }));
@@ -735,6 +833,18 @@ wss.on('connection', (ws, req) => {
       else if (msg.action === 'ytError') { media.playing = false; media.error = Number(msg.code) || -1; }
       else if (msg.action === 'flipDone') showClue(game.current);
       else if (msg.action === 'ytStatus'&& YT_STATUSES.has(msg.status)) media.status = msg.status;
+      // Videomeldinger gjelder bare avspillingen de ble sendt for (nonce), så en sen melding ikke stopper en ny start
+      const v = game.current.video;
+      if (msg.nonce === v.nonce) {
+        if (msg.action === 'videoEnded') {
+          Object.assign(v, { playing: false, ended: true });
+          // Neste video i samme liste starter av seg selv
+          if (videosOf(clueAt(game.current.c, game.current.r), v.side)[v.i + 1]) playVideo(game.current, v.side, v.i + 1, true);
+        }
+        else if (msg.action === 'videoError') Object.assign(v, { playing: false, error: true });
+        else if (msg.action === 'videoBlocked') v.blocked = true;
+        else if (msg.action === 'videoPlaying') v.blocked = false;
+      }
     }
     } catch (err) { console.error('Feil i meldingshåndtering:', err); return; }
     broadcast();

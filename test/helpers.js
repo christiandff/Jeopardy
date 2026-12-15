@@ -40,7 +40,7 @@ async function startServer({ dir, port, env = {} } = {}) {
   const logs = [];
   const proc = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
     cwd: ROOT,
-    env: { ...process.env, PORT: String(port), DATA_DIR: dir, QUIET: '1', TEST_STATS: '1', DEFAULT_DOUBLES: '0', ADMIN_PASSWORD: PASSWORD, ...env },
+    env: { ...process.env, PORT: String(port), DATA_DIR: dir, QUIET: '1', TEST_STATS: '1', DEFAULT_DOUBLES: '0', MUSIC_BUZZ_SECS: '1', QUESTION_BUZZ_SECS: '1',ADMIN_PASSWORD: PASSWORD, ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   spawned.add(proc);

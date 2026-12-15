@@ -6,45 +6,68 @@
 <title>Jeopardy – Storskjerm</title>
 <link rel="stylesheet" href="/style.css">
 <style>
-  body { padding: 18px; display: flex; flex-direction: column; gap: 16px; height: 100vh; }
+  /* Alt skaleres med rem; rem følger den minste skjermdimensjonen, så oppsettet fyller alle formater uten scrolling.
+     Referanse: 1920×1080 ⇒ 20px. */
+  html { font-size: clamp(8px, min(1.05vw, 1.85vh), 48px); }
+  html, body { height: 100vh; height: 100dvh; overflow: hidden; }
+  body { padding: .9rem; display: flex; flex-direction: column; gap: .8rem; }
+  .score { min-width: 6.5rem; padding: .5rem .9rem; border-radius: .6rem; }
+  .board { gap: .3rem; }
+  .board .cat { font-size: 1.3rem; border-radius: .3rem; }
+  .board .cell { border-radius: .3rem; }
   [hidden] { display: none !important; }
   #lobby { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4vh; text-align: center; }
-  .logo.big { font-size: clamp(3rem, 9vw, 8rem); }
-  .join { display: flex; gap: 40px; align-items: center; flex-wrap: wrap; justify-content: center; }
-  .qr-big { width: min(32vh, 300px); } .jtxt .h { font-size: 2.2rem; font-weight: 900; }
-  .teams { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; max-width: 1200px; }
-  .teams .t { background: var(--panel); border: 2px solid var(--line); border-radius: 99px; padding: 10px 24px; font-size: 1.6rem; font-weight: 800; animation: pop .3s; }
+  .logo.big { font-size: 7rem; }
+  .join { display: flex; gap: 2rem; align-items: center; flex-wrap: wrap; justify-content: center; }
+  .qr-big { width: min(32vh, 15rem); } .jtxt .h { font-size: 2.2rem; font-weight: 900; }
+  .teams { display: flex; flex-wrap: wrap; gap: .6rem; justify-content: center; max-width: 60rem; }
+  .teams .t { background: var(--panel); border: 2px solid var(--line); border-radius: 99px; padding: .5rem 1.2rem; font-size: 1.6rem; font-weight: 800; animation: pop .3s; }
   @keyframes pop { from { transform: scale(.6); opacity: 0; } }
-  .footer { flex: none; display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; min-height: 52px; }
-  .footer .score { display: flex; gap: 14px; align-items: baseline; padding: 8px 18px; min-width: 0; }
+  .footer { flex: none; display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; min-height: 2.6rem; }
+  .footer .score { display: flex; gap: .7rem; align-items: baseline; padding: .4rem .9rem; min-width: 0; }
   .footer .score .v { font-size: 1.5rem; }
   header { text-align: center; } header .logo { font-size: 2.4rem; }
-  #gameView { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; }
+  #gameView { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: .8rem; }
   .board { flex: 1; min-height: 0; grid-auto-rows: minmax(0, 1fr); grid-template-rows: auto; }
-  .board .cat { min-height: 0; padding: 8px 6px; }
-  .board .cell { font-size: clamp(1.6rem, 4.5vw, 4rem); min-height: 0; }
+  .board .cat { min-height: 0; padding: .4rem .3rem; }
+  .board .cell { font-size: 3.2rem; min-height: 0; }
+  /* --fit (satt av fitOverlay) krymper tekst og bilde hvis innholdet ellers ikke får plass på skjermen */
   #overlay { position: fixed; inset: 0; background: var(--blue); display: flex; flex-direction: column;
-    align-items: center; justify-content: center; text-align: center; padding: 5vw; gap: 3vh; z-index: 10; }
-  #overlay .meta { color: var(--gold); font-weight: 900; font-size: 2rem; text-transform: uppercase; letter-spacing: .1em; }
-  #overlay .q { font-size: clamp(2rem, 5vw, 4.5rem); font-weight: 800; max-width: 1400px; line-height: 1.15;
+    align-items: center; justify-content: center; text-align: center; padding: 2rem 3rem; gap: calc(1.4rem * var(--fit, 1)); z-index: 10; overflow: hidden; }
+  #overlay .meta { color: var(--gold); font-weight: 900; font-size: calc(1.8rem * var(--fit, 1)); text-transform: uppercase; letter-spacing: .1em; }
+  #overlay .q { font-size: calc(3.4rem * var(--fit, 1)); font-weight: 800; max-width: 72rem; line-height: 1.15;
     text-shadow: 2px 2px 0 #000; text-transform: uppercase; }
-  #overlay .a { font-size: clamp(1.6rem, 4vw, 3.5rem); color: var(--ok); font-weight: 900; }
-  #overlay .who { font-size: 2.4rem; font-weight: 900; padding: .3em .8em; border-radius: 14px; background: var(--gold); color: #1a1400; }
-  .qrbox { position: fixed; left: 12px; top: 12px; z-index: 5; opacity: .85; }
-  .qrbox .qr { width: 64px; padding: 4px; border-radius: 6px; }
-  #overlay .clue-img { max-height: 40vh; }
-  .tbar { width: min(70vw, 900px); height: 18px; background: #0a1030; border-radius: 99px; overflow: hidden; }
+  #overlay .a { font-size: calc(2.8rem * var(--fit, 1)); color: var(--ok); font-weight: 900; }
+  #overlay .who { font-size: calc(2.2rem * var(--fit, 1)); font-weight: 900; padding: .3em .8em; border-radius: .7rem; background: var(--gold); color: #1a1400; }
+  .qrbox { position: fixed; left: .6rem; top: .6rem; z-index: 5; opacity: .85; }
+  .qrbox .qr { width: 3.2rem; padding: .2rem; border-radius: .3rem; }
+  #overlay .clue-img { max-height: calc(36vh * var(--fit, 1)); max-width: 90vw; }
+  /* Videoen får all ledig plass; resten av innholdet gjøres mindre når en video vises */
+  #overlay.hasvid { padding: .6rem 1rem; gap: calc(.6rem * var(--fit, 1)); }
+  #overlay > #vslot { flex: 1 0 calc(58vh * var(--fit, 1)); width: 96vw; }
+  #overlay.hasvid > :first-child, #overlay.hasvid .scores { margin-top: 0; }
+  #overlay.hasvid .q { font-size: calc(2.2rem * var(--fit, 1)); }
+  #overlay.hasvid .clue-img { max-height: calc(18vh * var(--fit, 1)); }
+  #vbox { position: fixed; z-index: 12; }
+  #vbox video { width: 100%; height: 100%; object-fit: contain; }
+  #vTap { position: fixed; z-index: 30; left: 50%; bottom: 2rem; transform: translateX(-50%); font-size: 1.6rem; padding: .8em 1.6em; background: var(--gold); color: #1a1400; box-shadow: 0 8px 30px #000a; }
+  .reveal { position: relative; display: inline-block; margin-top: .5rem; line-height: 0; }
+  .reveal .clue-img { margin-top: 0; display: block; }
+  .reveal .cover { position: absolute; inset: 0; display: grid; grid-template: repeat(3, 1fr) / repeat(4, 1fr); border-radius: 10px; overflow: hidden; }
+  .reveal .cover i { background: var(--blue-hi); outline: 1px solid var(--blue); transition: opacity .5s; }
+  .reveal .cover i.gone { opacity: 0; }
+  .tbar { width: min(70vw, 45rem); height: .9rem; flex: none; background: var(--bg); border-radius: 99px; overflow: hidden; }
   .tbar i { display: block; height: 100%; background: var(--gold); width: 100%; }
   .tbar.low i { background: var(--bad); }
   .tnum { font-size: 2rem; font-weight: 900; color: var(--gold); }
-  #sound { position: fixed; top: 10px; right: 10px; z-index: 20; padding: .4em .8em; font-size: .9rem; opacity: .7; }
-  #yt { position: fixed; z-index: 12; right: 24px; top: 24px; width: 320px; height: 180px; border-radius: 12px; overflow: hidden; background: #000; box-shadow: 0 8px 30px #000a; }
-  #ytTap { position: fixed; z-index: 30; left: 50%; bottom: 40px; transform: translateX(-50%); font-size: 1.6rem; padding: .8em 1.6em; background: var(--gold); color: #1a1400; box-shadow: 0 8px 30px #000a; }
-  #yt.big { left: 50%; right: auto; top: auto; bottom: 100px; transform: translateX(-50%); width: min(480px, 50vw); height: calc(min(480px, 50vw) * 9 / 16); }
-  #overlay.padyt { padding-bottom: calc(min(480px, 50vw) * 9 / 16 + 130px); }
+  #sound { position: fixed; top: .5rem; right: .5rem; z-index: 20; padding: .4em .8em; font-size: .9rem; opacity: .7; }
+  #yt { position: fixed; z-index: 12; right: 1.2rem; top: 1.2rem; width: 16rem; height: 9rem; border-radius: .6rem; overflow: hidden; background: #000; box-shadow: 0 8px 30px #000a; }
+  #ytTap { position: fixed; z-index: 30; left: 50%; bottom: 2rem; transform: translateX(-50%); font-size: 1.6rem; padding: .8em 1.6em; background: var(--gold); color: #1a1400; box-shadow: 0 8px 30px #000a; }
+  #yt.big { left: 50%; right: auto; top: auto; bottom: 5rem; transform: translateX(-50%); width: min(24rem, 50vw); height: calc(min(24rem, 50vw) * 9 / 16); }
+  #overlay.padyt { padding-bottom: calc(min(24rem, 50vw) * 9 / 16 + 6.5rem); }
   #yt iframe { width: 100%; height: 100%; border: 0; pointer-events: none; }
   .ytmask { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; font-size: 4rem;
-    background: linear-gradient(135deg, #0b1340, #1b2f9c); }
+    background: linear-gradient(135deg, var(--deep), var(--blue)); }
   #yt.masked .ytmask { display: flex; }
   .ytmask span { animation: bob .8s ease-in-out infinite alternate; }
   @keyframes bob { to { transform: translateY(-12px) scale(1.12); } }
@@ -61,7 +84,14 @@
   #overlay.unflip { animation: unflip .5s ease-out; }
   @keyframes unflip { from { transform: perspective(1600px) rotateY(-90deg); } }
   @media (prefers-reduced-motion: reduce) { #flip { transition: none; } #overlay.unflip { animation: none; } }
-  #overlay .scores { position: absolute; bottom: 20px; left: 20px; right: 20px; justify-content: center; }
+  /* Poengene ligger i flyten nederst (ikke absolutt) slik at de aldri dekker svar og nedtelling */
+  #overlay > :first-child { margin-top: auto; }
+  #overlay > * { flex: none; max-width: 100%; }
+  #overlay .scores { margin-top: auto; justify-content: center; gap: .5rem; }
+  #overlay .scores .score { padding: .4rem .9rem; min-width: 0; }
+  #overlay .tnum { font-size: calc(2rem * var(--fit, 1)); }
+  #overlay .hint { font-size: calc(1.6rem * var(--fit, 1)); }
+  #overlay .dd { font-size: calc(2.4rem * var(--fit, 1)); }
 </style>
 </head>
 <body>
@@ -83,6 +113,8 @@
 <div class="footer" id="scores"></div>
 <div class="qrbox" id="qrbox" hidden title="Skann for å bli med"><div class="qr" id="qr"></div></div>
 <div id="overlay" hidden></div>
+<div id="vbox" hidden><video id="vplayer" playsinline preload="auto"></video></div>
+<button id="vTap" hidden>▶ Trykk her for å starte videoen</button>
 <div id="yt" hidden><div id="ytplayer"></div><div class="ytmask"><span>🎵</span></div></div>
 <button id="ytTap" hidden>▶ Trykk her for å starte lyden</button>
 <button id="sound" class="ghost">🔇 Slå på lyd</button>
@@ -128,7 +160,7 @@ $('sound').onclick = () => {
 const music = {};
 let wantMusic = null;
 function syncMusic(s) {
-  const want = !s.started ? 'lobby' : (s.current && s.current.phase === 'open' && !s.current.hasYt ? 'think' : null);
+  const want = !s.started ? 'lobby' : (s.current && s.current.phase === 'open' && !s.current.hasYt && !s.current.hasVid ? 'think' : null);
   for (const slot of ['lobby', 'think']) {
     const url = s.audio && s.audio[slot];
     if (!url) { if (music[slot]) { music[slot].pause(); delete music[slot]; } continue; }
@@ -211,11 +243,54 @@ function syncYT(s) {
   else if (!cur.media.playing && (st === 1 || st === 3)) ytPlayer.pauseVideo();
 }
 
+// ----- Egne videoer -----
+// <video> ligger utenfor overlayen (som bygges på nytt ved hver state-melding) og legges oppå plassholderen #vslot
+let vKey = null, vNonce = null;
+const videoFile = cur => ({ q: cur.vids, a: cur.aVids })[cur.video.side]?.[cur.video.i];
+const vid = () => $('vplayer');
+const videoMsg = action => conn.send({ type: 'display', action, nonce: vNonce });
+function playVideoEl() {
+  const p = vid().play();
+  if (p) p.then(() => { $('vTap').hidden = true; videoMsg('videoPlaying'); })
+    .catch(e => { if (e.name === 'NotAllowedError') { $('vTap').hidden = false; videoMsg('videoBlocked'); } });
+}
+function placeVideo() {
+  const slot = document.getElementById('vslot'), box = $('vbox');
+  box.hidden = !slot || flipping || !vKey;
+  if (!box.hidden) Object.assign(box.style, { left: slot.offsetLeft + 'px', top: slot.offsetTop + 'px', width: slot.offsetWidth + 'px', height: slot.offsetHeight + 'px' });
+}
+function syncVideo(s) {
+  const cur = s.started && s.current, v = cur && cur.video;
+  const file = v && videoFile(cur);
+  const el = vid();
+  if (!file) {
+    if (vKey) { el.pause(); el.removeAttribute('src'); el.load(); }
+    vKey = vNonce = null; $('vTap').hidden = true; placeVideo(); return;
+  }
+  const key = s.round + ':' + cur.c + '-' + cur.r + ':' + v.side + v.i + ':' + file;
+  const restart = v.nonce !== vNonce;
+  if (key !== vKey) { vKey = key; el.src = '/uploads/' + file; }
+  else if (restart) el.currentTime = 0;
+  vNonce = v.nonce;
+  if (v.playing && !flipping) { if (el.paused && (restart || !el.ended)) playVideoEl(); }
+  else { if (!el.paused) el.pause(); $('vTap').hidden = true; }
+  placeVideo();
+}
+$('vTap').onclick = () => { $('vTap').hidden = true; playVideoEl(); };
+vid().onended = () => videoMsg('videoEnded');
+vid().onerror = () => { if (vKey) videoMsg('videoError'); };
+
 // ----- Zoom og flip når en rute åpnes -----
 let shownClue = null, flipping = false;
+// Bilderuter: buzzerne åpnes først når bildet er lastet og vises (maks 3 s ventetid), ikke bare når flippen er ferdig
+const imgReady = src => !src ? Promise.resolve() : new Promise(res => {
+  const im = new Image(); im.onload = im.onerror = () => res(); im.src = '/uploads/' + src; setTimeout(res, 3000);
+});
 function flipOpen(c, r, value, dbl) {
+  const ready = imgReady(lastState && lastState.current && lastState.current.img); // starter lastingen allerede under flippen
+  const sendDone = () => ready.then(() => conn.send({ type: 'display', action: 'flipDone' })); // spillerne får spørsmålet og buzzerne åpnes nå
   const cell = document.querySelector(`#board .cell[data-c="${c}"][data-r="${r}"]`);
-  if (!cell || matchMedia('(prefers-reduced-motion: reduce)').matches) { conn.send({ type: 'display', action: 'flipDone' }); return; }
+  if (!cell || matchMedia('(prefers-reduced-motion: reduce)').matches) { sendDone(); return; }
   const rect = cell.getBoundingClientRect();
   const f = document.createElement('div');
   f.id = 'flip'; f.textContent = value;
@@ -225,10 +300,11 @@ function flipOpen(c, r, value, dbl) {
   flipping = true; $('overlay').hidden = true;
   const done = () => {
     f.remove(); flipping = false;
-    const o = $('overlay'); o.hidden = false;
+    const o = $('overlay'); o.hidden = false; fitOverlay();
     o.classList.remove('unflip'); o.offsetWidth; o.classList.add('unflip');
     animateBar();
-    conn.send({ type: 'display', action: 'flipDone' }); // spillerne får spørsmålet og buzzerne åpnes nå
+    if (lastState) syncVideo(lastState);
+    sendDone();
   };
   f.offsetWidth; // reflow så overgangen starter fra cellen
   setTimeout(() => {
@@ -236,6 +312,33 @@ function flipOpen(c, r, value, dbl) {
     Object.assign(f.style, { left: '0px', top: '0px', width: '100vw', height: '100vh', fontSize: '14vw' });
     setTimeout(() => { f.classList.add("turn"); setTimeout(done, 500); }, 1300);
   }, 400); // kort pause så man ser hvilken rute som er valgt
+}
+
+// ----- Bilde avsløres rute for rute (som skrive-effekten på teksten) -----
+const IMG_TILES = 12;
+const imgReveal = { key: null, n: 0, order: [], timer: null };
+function revealImg(key, instant, ready, ms) {
+  if (imgReveal.key !== key) {
+    imgReveal.key = key; imgReveal.n = 0;
+    imgReveal.order = [...Array(IMG_TILES).keys()].sort(() => Math.random() - .5);
+  }
+  clearInterval(imgReveal.timer);
+  if (instant || matchMedia('(prefers-reduced-motion: reduce)').matches) imgReveal.n = IMG_TILES;
+  const paint = animate => {
+    const tiles = document.querySelectorAll('#qimg .cover i');
+    for (let k = 0; k < imgReveal.n; k++) {
+      const t = tiles[imgReveal.order[k]]; if (!t) continue;
+      if (!animate) t.style.transition = 'none';
+      t.classList.add('gone');
+    }
+  };
+  paint(false);
+  if (imgReveal.n >= IMG_TILES) return;
+  imgReveal.timer = setInterval(() => {
+    if (!ready()) return;
+    imgReveal.n++; paint(true);
+    if (imgReveal.n >= IMG_TILES) clearInterval(imgReveal.timer);
+  }, ms);
 }
 
 // ----- Nedtelling -----
@@ -262,13 +365,13 @@ const conn = connect(() => ({ role: 'display' }), msg => {
   const s = msg.state;
   if (lastSeq !== null && s.event.seq > lastSeq) play(s.event.type);
   lastSeq = s.event.seq;
-  lastState = s; syncMusic(s); syncYT(s);
+  lastState = s; applyTheme(s); syncMusic(s); syncYT(s);
   if (!s.started) shownClue = null;
   $('lobby').hidden = s.started; $('gameView').hidden = !s.started; $('qrbox').hidden = !s.started;
   $('teams').innerHTML = s.players.map(p => `<div class="t ${p.connected ? '' : 'muted'}">${esc(p.name)}</div>`).join('');
   $('lobbyCount').textContent = s.players.length ? `${s.players.length} lag er med` : 'Venter på at lag skal bli med…';
   $('scores').innerHTML = scoresInner(s);
-  if (!s.started) { $('overlay').hidden = true; return; }
+  if (!s.started) { $('overlay').hidden = true; syncVideo(s); return; }
   $('roundName').textContent = s.rounds.length > 1 ? s.rounds[s.round] : '';
   const cols = s.board.length, rows = Math.max(...s.board.map(c => c.clues.length));
   const b = $('board');
@@ -282,7 +385,7 @@ const conn = connect(() => ({ role: 'display' }), msg => {
   b.innerHTML = html;
 
   const o = $('overlay'), cur = s.current;
-  if (!cur) { o.hidden = true; deadlineAt = null; shownClue = null; return; }
+  if (!cur) { o.hidden = true; deadlineAt = null; shownClue = null; syncVideo(s); return; }
   const clueKey = s.round + ':' + cur.c + ':' + cur.r;
   if (clueKey !== shownClue) { shownClue = clueKey; flipOpen(cur.c, cur.r, cur.value, cur.double); }
   o.hidden = flipping;
@@ -291,10 +394,16 @@ const conn = connect(() => ({ role: 'display' }), msg => {
   deadlineAt = cur.deadline ? cur.deadline - (s.serverNow - Date.now()) : null;
   totalSecs = cur.timerTotal || 0;
   const who = s.players.find(p => p.id === cur.answering);
+  const revealed = cur.phase === 'revealed'; // svaret vises uten spørsmålets bilde og video
+  const qImg = revealed ? null : cur.img;
+  o.classList.toggle('hasvid', !!videoFile(cur));
   o.innerHTML = `${cur.double ? '<div class="dd">⭐ Dobbel poengsum ×2 ⭐</div>' : ''}
     <div class="meta">${esc(cur.category)} · ${cur.value}</div>
     <div class="q">${cur.q ? '' : cur.hasYt ? '🎵 Lytt…' : ''}</div>
-    ${imgTag(cur.img)}
+    ${qImg ? `<div class="reveal" id="qimg">${imgTag(qImg)}${cur.imgTiles ? `<div class="cover">${'<i></i>'.repeat(IMG_TILES)}</div>` : ''}</div>` : ''}
+    ${videoFile(cur) ? '<div id="vslot"></div>' : ''}
+    ${videoFile(cur) && cur.video.side === 'a' && cur.aVids.length > 1 ? `<div class="hint">Video ${cur.video.i + 1} av ${cur.aVids.length}</div>` : ''}
+    ${cur.video.error ? '<div class="hint" style="color:#ff8b8b">⚠️ Videoen kan ikke spilles (ukjent format)</div>' : ''}
     ${cur.hasYt && !actx ? '<div class="hint">🔇 Trykk «Slå på lyd» øverst til høyre for å spille musikken</div>' : ''}
     ${cur.media && cur.media.error ? '<div class="hint" style="color:#ff8b8b">⚠️ Videoen kan ikke spilles (privat, ikke tillatt innebygd, eller ingen internett)</div>' : ''}
     ${cur.a ? `<div class="a">${esc(cur.a)}</div>` : ''}
@@ -304,9 +413,31 @@ const conn = connect(() => ({ role: 'display' }), msg => {
     ${cur.phase === 'open' ? '<div class="hint">🟢 Buzzerne er åpne!</div>' : ''}
     ${deadlineAt ? '<div class="tnum" id="tnum"></div><div class="tbar" id="tbar"><i></i></div>' : ''}
     ${scoresHtml(s)}`;
-  if (cur.q) typeQ('#overlay .q', cur.q, clueKey, () => !flipping);
+  if (cur.q) {
+    // Buzzer-modus: teksten skrives sakte over ~5 sekunder mens buzzerne er åpne, og stopper når noen buzzer.
+    // Laget som valgte ruten (svarer uten å buzze) og avslørt svar får vanlig fart.
+    const slow = s.settings.mode === 'buzzer' && !cur.first && cur.phase !== 'revealed';
+    typeQ('#overlay .q', cur.q, clueKey, () => !flipping && (!slow || cur.phase === 'open'), slow ? Math.max(35, Math.round(5000 / cur.q.length)) : 35);
+  }
+  if (qImg && cur.imgTiles) {
+    const slowImg = s.settings.mode === 'buzzer' && !cur.first && cur.phase !== 'revealed';
+    // Ved avslørt svar fortsetter bildet å åpne seg sakte fra der det var (ikke hopp til helt synlig)
+    revealImg(clueKey, false, () => !flipping && (!slowImg || cur.phase === 'open'), slowImg ? 5000 / IMG_TILES : cur.phase === 'revealed' ? 300 : 150);
+  }
+  fitOverlay();
+  syncVideo(s);
   animateBar();
 });
+
+// Krymper tekst og bilde i overlayen til alt (spørsmål, svar, nedtelling, poeng) får plass på skjermen
+function fitOverlay() {
+  const o = $('overlay'); if (!o || o.hidden) return;
+  let f = 1; o.style.setProperty('--fit', f);
+  while (o.scrollHeight > o.clientHeight + 1 && f > .35) { f -= .05; o.style.setProperty('--fit', f.toFixed(2)); }
+  for (const im of o.querySelectorAll('img')) if (!im.complete) im.addEventListener('load', fitOverlay, { once: true });
+  placeVideo();
+}
+addEventListener('resize', () => { fitOverlay(); });
 </script>
 </body>
 </html>

@@ -17,7 +17,10 @@
   .cur .meta { color: var(--gold); font-weight: 800; text-transform: uppercase; }
   .cur .q { font-size: 1.4rem; font-weight: 700; margin: 6px 0; }
   .cur .a { color: var(--ok); font-weight: 800; font-size: 1.15rem; }
+  .vpick button { min-width: 4.2em; min-height: 44px; }
+  .cur .clue-img { display: block; max-height: 18vh; } /* så videoknappene synes uten mye rulling */
   .cur .ctl { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .cur .ctl .ctl-a { display: none; }
   .cur .who { margin-top: 10px; font-size: 1.3rem; font-weight: 800; color: var(--gold); }
   .player { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--line); }
   .player:last-child { border: 0; }
@@ -27,20 +30,24 @@
   .tabs button.active { background: var(--gold); color: #1a1400; }
   .cat-ed { margin-bottom: 14px; }
   .cat-ed .head { display: flex; gap: 8px; margin-bottom: 8px; }
-  .clue-ed { display: grid; grid-template-columns: 80px 1fr 1fr 34px; gap: 6px; margin-bottom: 6px; }
+  .clue-ed { display: grid; grid-template-columns: 90px 1fr 34px; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .pane { border-radius: 8px; padding: 8px 10px; margin-top: 8px; border: 1px solid var(--line); border-left-width: 5px; }
+  .pane-q { border-left-color: var(--blue); background: rgba(80,140,255,.07); }
+  .pane-a { border-left-color: #3ecf7a; background: rgba(62,207,122,.07); }
+  .pane-h { font-weight: 800; margin-bottom: 6px; } .pane-h small { font-weight: 400; opacity: .65; }
   .clue-ed button { padding: 0; }
-  .clue-card { border: 1px solid var(--line); border-radius: 10px; padding: 8px; margin-bottom: 8px; background: #0b1340; }
+  .clue-card { border: 1px solid var(--line); border-radius: 10px; padding: 8px; margin-bottom: 8px; background: var(--deep); }
   .imgrow { display: flex; gap: 8px; align-items: center; margin-top: 6px; flex-wrap: wrap; font-size: .85rem; }
   .imgrow img { height: 44px; border-radius: 6px; }
-  .media { margin: 10px 0; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: #0b1340; }
+  .media { margin: 10px 0; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--deep); }
   .mrow { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
   .ytrow input[type=number] { width: 70px; }
   .ytrow label { display: flex; gap: 4px; align-items: center; }
   .imgrow label.btn { background: var(--blue); border-radius: 8px; padding: .3em .7em; cursor: pointer; font-weight: 600; }
   .imgrow input[type=file] { display: none; }
   .ed-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(520px, 1fr)); gap: 14px; }
-  @media (max-width: 600px) { .ed-grid { grid-template-columns: 1fr; } .clue-ed { grid-template-columns: 76px 1fr 44px; } .clue-ed input { padding-left: .45em; padding-right: .3em; } .clue-ed input:nth-child(3) { grid-column: 2; } }
-  select { font: inherit; width: 100%; background: #0a1238; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: .55em .7em; }
+  @media (max-width: 600px) { .ed-grid { grid-template-columns: 1fr; } .clue-ed { grid-template-columns: 76px 1fr 44px; } }
+  select { font: inherit; width: 100%; background: var(--field); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: .55em .7em; }
   button { touch-action: manipulation; }
   /* Mobil: kontrollknappene fast nederst, større trykkflater, viktigste først */
   @media (max-width: 900px) {
@@ -67,6 +74,8 @@
     .cur .ctl { gap: 6px; }
     .cur .ctl button { flex: 1 1 28%; padding: .75em .4em; font-size: 1rem; }
     .cur .ctl #bClose { flex-basis: 100%; }
+    .cur .ctl .ctl-a { display: block; flex-basis: 100%; color: var(--ok); font-weight: 800; font-size: 1.05rem; line-height: 1.25; max-height: 4.5em; overflow-y: auto; }
+    body:has(#curCard .ctl) { padding-bottom: 250px; }
     .cur .q { font-size: 1.2rem; }
     #toast { bottom: calc(170px + env(safe-area-inset-bottom)); width: max-content; max-width: 90vw; }
     .board { gap: 4px; }
@@ -136,13 +145,16 @@
           <option value="turns">Tur for tur – lagene bytter på å velge og svare, uten buzzer</option>
         </select>
         <button id="penBtn" class="ghost" style="width:100%;margin-top:10px"></button>
-        <div class="muted" style="font-size:.8rem;margin-top:4px">I begge modusene åpnes buzzerne når et lag svarer feil, så de andre kan stjele poengene.</div>
+        <button id="stealBtn" class="ghost" style="width:100%;margin-top:10px"></button>
+        <button id="themeBtn" class="ghost" style="width:100%;margin-top:10px"></button>
+        <div class="muted" style="font-size:.8rem;margin-top:4px">Med stjeling på åpnes buzzerne når et lag svarer feil, så de andre kan stjele poengene. Av = feil svar viser fasiten.</div>
       </div>
       <div class="card" id="cTime"><h3>Tid (sekunder, 0 = av)</h3>
         <div style="display:grid;grid-template-columns:1fr 80px;gap:8px;align-items:center">
-          <label for="tBuzz">Tid til å buzze</label><input id="tBuzz" type="number" min="0" max="120">
+          <label for="tBuzz">Tid til å stjele (etter feil svar)</label><input id="tBuzz" type="number" min="0" max="120">
           <label for="tAns">Tid til å svare</label><input id="tAns" type="number" min="0" max="120">
         </div>
+        <div class="muted" style="font-size:.8rem;margin-top:4px">Første runde: 20 s (30 s på musikk). 0 på stjeletiden = timeren er helt av.</div>
         <div style="display:grid;grid-template-columns:1fr 80px;gap:8px;align-items:center;margin-top:10px">
           <label for="tDbl">⭐ Dobbel-ruter per brett (0–5)</label><input id="tDbl" type="number" min="0" max="5"></div>
         <div class="muted" style="font-size:.8rem;margin-top:4px">Skjulte ruter som gir dobbel poengsum (også minus). Plasseres tilfeldig; velg antall <i>før</i> dere starter.</div>
@@ -238,8 +250,10 @@ function renderMusic() {
   });
 }
 
-const sendTimers = () => act('setTimers', { buzzSecs: $('tBuzz').value, answerSecs: $('tAns').value, chooserFirst: $('chFirst').checked, doubles: $('tDbl').value, mode: $('gMode').value, penalty: window.__penalty !== false });
+const sendTimers = () => act('setTimers', { buzzSecs: $('tBuzz').value, answerSecs: $('tAns').value, chooserFirst: $('chFirst').checked, doubles: $('tDbl').value, mode: $('gMode').value, penalty: window.__penalty !== false, steal: window.__steal !== false, theme: window.__theme });
 $('penBtn').onclick = () => { window.__penalty = !(window.__penalty !== false); sendTimers(); };
+$('stealBtn').onclick = () => { window.__steal = !(window.__steal !== false); sendTimers(); };
+$('themeBtn').onclick = () => { window.__theme = ({ classic: 'halloween', halloween: 'spark' })[window.__theme] || 'classic'; sendTimers(); };
 $('gMode').onchange = sendTimers;
 $('tBuzz').onchange = sendTimers; $('tAns').onchange = sendTimers; $('tDbl').onchange = sendTimers; $('chFirst').onchange = sendTimers;
 
@@ -284,6 +298,12 @@ function render() {
   window.__penalty = s.settings.penalty;
   $('penBtn').textContent = s.settings.penalty ? '➖ Minuspoeng: PÅ (feil svar = halv verdi)' : '➖ Minuspoeng: AV';
   $('penBtn').className = s.settings.penalty ? 'ok' : 'bad';
+  window.__steal = s.settings.steal;
+  $('stealBtn').textContent = s.settings.steal ? '🏴‍☠️ Stjeling: PÅ' : '🏴‍☠️ Stjeling: AV (feil svar viser fasiten)';
+  $('stealBtn').className = s.settings.steal ? 'ok' : 'bad';
+  applyTheme(s); window.__theme = s.settings.theme;
+  $('themeBtn').textContent = '🎨 Tema: ' + (({ halloween: '🎃 Halloween', spark: '✴ Spark NTNU' })[s.settings.theme] || 'Klassisk');
+  $('themeBtn').className = s.settings.theme === 'classic' ? 'ghost' : 'gold';
   $('chFirst').disabled = s.settings.mode === 'turns';
   if (document.activeElement !== $('gMode')) $('gMode').value = s.settings.mode;
   const mk = JSON.stringify(s.audio);
@@ -337,11 +357,13 @@ function render() {
   const who = s.players.find(p => p.id === cur.answering);
   const turns = s.settings.mode === 'turns';
   const phaseTxt = { read: turns ? 'Ingen lag er tilkoblet – trykk «Åpne buzzer»' : 'Les opp spørsmålet, trykk «Åpne buzzer» når klar',
-    open: turns ? 'Feil svar – buzzerne er åpne for stjeling' : 'Buzzerne er åpne – venter på buzz…',
-    answering: turns && cur.first ? 'Laget som har tur svarer. Feil svar åpner buzzerne for stjeling.' : cur.first ? 'Laget som valgte ruten svarer først. «Åpne buzzer» hopper over dem.' : 'Spiller har buzzet', revealed: 'Svar vist' }[cur.phase];
+    open: turns && s.settings.steal ? 'Feil svar – buzzerne er åpne for stjeling' : 'Buzzerne er åpne – venter på buzz…',
+    answering: turns && cur.first ? 'Laget som har tur svarer. ' + (s.settings.steal ? 'Feil svar åpner buzzerne for stjeling.' : 'Feil svar viser fasiten.') : cur.first ? 'Laget som valgte ruten svarer først. «Åpne buzzer» hopper over dem.' : 'Spiller har buzzet', revealed: 'Svar vist' }[cur.phase];
   card.innerHTML = `<h3>Aktivt spørsmål</h3>
     <div class="meta">${esc(cur.category)} · ${cur.value}${cur.double ? ' · <b style="color:var(--gold)">⭐ DOBBEL POENGSUM ×2</b>' : ''}</div>
-    <div class="q">${esc(cur.q)}</div>${imgTag(cur.img)}
+    <div class="q">${esc(cur.q)}</div>
+    ${videoControls(cur)}
+    ${imgTag(cur.img)}
     <div class="a">Svar: ${esc(cur.a)}</div>${imgTag(cur.aImg)}
     ${cur.yt ? `<div class="media"><b>🎵 YouTube</b>
       ${cur.media.error ? '<span style="color:#ff8b8b">⚠ Kan ikke spilles (kode ' + cur.media.error + '): privat/ikke tillatt innebygd, eller storskjermen mangler internett</span>'
@@ -352,6 +374,7 @@ function render() {
     <div class="muted" style="margin-top:8px">${phaseTxt}</div>
     ${who ? `<div class="who">${cur.first ? '🎯' : '🔔'} ${esc(who.name)} svarer${cur.first ? ' først (valgte ruten)' : ''}</div>` : ''}
     <div class="ctl">
+      <div class="ctl-a">Svar: ${esc(cur.a)}</div>
       <button class="gold" id="bOpen" ${cur.phase === 'read' || cur.phase === 'answering' ? '' : 'disabled'}>Åpne buzzer</button>
       <button class="ok" id="bCorrect" ${cur.answering ? '' : 'disabled'}>✔ Riktig</button>
       <button class="bad" id="bWrong" ${cur.answering ? '' : 'disabled'}>✘ Feil</button>
@@ -359,11 +382,26 @@ function render() {
       <button class="${cur.phase === 'revealed' ? 'gold' : 'ghost'}" id="bClose">${cur.phase === 'revealed' ? 'Neste spørsmål → (tilbake til brett)' : 'Lukk og tilbake til brett'}</button>
     </div>`;
   $('bOpen').onclick = () => act('open');
+  card.querySelectorAll('[data-video]').forEach(el => el.onclick = () => { const [side, i, cmd] = el.dataset.video.split(':'); act('video', { side, i: +i, cmd }); });
   if (cur.yt) { $('mPlay').onclick = () => act('mediaPlay'); $('mPause').onclick = () => act('mediaPause'); $('mRestart').onclick = () => act('mediaRestart'); }
   $('bCorrect').onclick = () => act('correct', { who: cur.answering });
   $('bWrong').onclick = () => act('wrong', { who: cur.answering });
   $('bReveal').onclick = () => act('reveal');
   $('bClose').onclick = () => act('close');
+}
+
+// Videoknapper: ett trykk på et nummer bytter til den videoen og spiller den
+function videoControls(cur) {
+  const v = cur.video;
+  return [['q', cur.vids, 'Spørsmålsvideo'], ['a', cur.aVids, 'Svarvideo']].filter(x => x[1]?.length).map(([side, list, title]) => {
+    const locked = side === 'a' && cur.phase !== 'revealed', mine = v.side === side && v.i < list.length;
+    const st = locked ? 'kan spilles når svaret er vist' : !mine ? '' : (list.length > 1 ? 'video ' + (v.i + 1) + ' ' : '') + (v.error ? '⚠ kan ikke spilles (ukjent format, prøv mp4/H.264)'
+      : v.blocked ? '⚠ trykk på «▶ Trykk her»-knappen på storskjermen' : v.playing ? 'spilles på storskjermen…' : v.ended ? 'ferdig' : 'pauset');
+    const btn = (i, cmd, label, cls, off) => `<button class="${cls}" data-video="${side}:${i}:${cmd}" ${locked || off ? 'disabled' : ''}>${label}</button>`;
+    return `<div class="media"><b>🎬 ${title}${list.length > 1 ? 'er' : ''}</b> <span class="muted">${st}</span>
+      <div class="mrow vpick">${list.map((_, i) => btn(i, mine && v.i === i && !v.ended ? 'play' : 'restart', '▶ ' + (list.length > 1 ? i + 1 : 'Spill'), mine && v.i === i ? 'gold' : '')).join('')}
+        ${btn(mine ? v.i : 0, 'pause', '⏸ Pause', 'ghost', !mine || !v.playing)}${btn(mine ? v.i : 0, 'restart', '⟲ Fra start', 'ghost', !mine)}</div></div>`;
+  }).join('');
 }
 
 // Redigering
@@ -391,20 +429,38 @@ function renderEditor() {
         <button class="ghost" data-del-cat="${ci}" title="Slett kategori">🗑</button></div>
       ${cat.clues.map((cl, ki) => `
         <div class="clue-card">
-          <div class="clue-ed" style="margin:0">
-            <input data-ci="${ci}" data-ki="${ki}" data-f="value" type="number" value="${esc(cl.value)}">
-            <input data-ci="${ci}" data-ki="${ki}" data-f="q" value="${esc(cl.q)}" placeholder="Spørsmål">
-            <input data-ci="${ci}" data-ki="${ki}" data-f="a" value="${esc(cl.a)}" placeholder="Svar">
-            <button class="ghost" data-del-clue="${ci}:${ki}">✕</button>
+          <div class="clue-ed">
+            <input data-ci="${ci}" data-ki="${ki}" data-f="value" type="number" value="${esc(cl.value)}" title="Poeng">
+            <span class="muted">poeng</span>
+            <button class="ghost" data-del-clue="${ci}:${ki}" title="Slett rute">✕</button>
           </div>
-          ${['img', 'aImg'].map(f => `<div class="imgrow"><span class="muted">${f === 'img' ? 'Bilde i spørsmål' : 'Bilde i svar'}:</span>
-            ${cl[f] ? `<img src="/uploads/${esc(cl[f])}"><button class="ghost" data-rm-img="${ci}:${ki}:${f}">Fjern</button>` : ''}
-            <label class="btn">${cl[f] ? 'Bytt' : 'Last opp'}<input type="file" accept="image/png,image/jpeg,image/gif,image/webp" data-up="${ci}:${ki}:${f}"></label></div>`).join('')}
+          <div class="pane pane-q">
+            <div class="pane-h">❓ Spørsmål <small>(vises før svaret)</small></div>
+            <input data-ci="${ci}" data-ki="${ki}" data-f="q" value="${esc(cl.q)}" placeholder="Spørsmålstekst">
+          <div class="imgrow"><span class="muted">🖼️ Bilde:</span>
+            ${cl.img ? `<img src="/uploads/${esc(cl.img)}"><button class="ghost" data-rm-img="${ci}:${ki}:img">Fjern</button>` : ''}
+            <label class="btn">${cl.img ? 'Bytt' : 'Last opp'}<input type="file" accept="image/png,image/jpeg,image/gif,image/webp" data-up="${ci}:${ki}:img"></label>
+            <label style="display:flex;gap:4px;align-items:center"><input type="checkbox" style="width:auto" data-ci="${ci}" data-ki="${ki}" data-f="imgTiles" ${cl.imgTiles !== false ? 'checked' : ''}> avslør gradvis (ruter)</label></div>
+          <div class="imgrow"><span class="muted">🎬 Video:</span>
+            ${(cl.vids || []).map((n, vi) => `<span>${vi + 1}.</span><video src="/uploads/${esc(n)}" controls preload="metadata" style="height:90px;max-width:220px"></video><button class="ghost" data-rm-video="${ci}:${ki}:vids:${vi}">Fjern</button>`).join('')}
+            <label class="btn">+ Legg til video<input type="file" multiple accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" data-up-video="${ci}:${ki}:vids"></label></div>
           <div class="imgrow ytrow"><span class="muted">🎵 YouTube:</span>
             <input data-ci="${ci}" data-ki="${ki}" data-f="yt" value="${esc(/^[\w-]{11}$/.test(cl.yt || '') ? 'https://youtu.be/' + cl.yt : cl.yt || '')}" placeholder="Lim inn lenke til video/sang" style="flex:1;min-width:200px">
             <label>start <input type="number" min="0" data-ci="${ci}" data-ki="${ki}" data-f="ytStart" value="${esc(cl.ytStart || '')}" placeholder="0"> s</label>
             <label>slutt <input type="number" min="0" data-ci="${ci}" data-ki="${ki}" data-f="ytEnd" value="${esc(cl.ytEnd || '')}" placeholder="–"> s</label>
             <label><input type="checkbox" style="width:auto" data-ci="${ci}" data-ki="${ki}" data-f="ytHide" ${cl.ytHide ? 'checked' : ''}> skjul videoen til svaret vises</label></div>
+        
+          </div>
+          <div class="pane pane-a">
+            <div class="pane-h">✅ Svar <small>(vises når svaret avsløres)</small></div>
+            <input data-ci="${ci}" data-ki="${ki}" data-f="a" value="${esc(cl.a)}" placeholder="Svartekst">
+          <div class="imgrow"><span class="muted">🖼️ Bilde:</span>
+            ${cl.aImg ? `<img src="/uploads/${esc(cl.aImg)}"><button class="ghost" data-rm-img="${ci}:${ki}:aImg">Fjern</button>` : ''}
+            <label class="btn">${cl.aImg ? 'Bytt' : 'Last opp'}<input type="file" accept="image/png,image/jpeg,image/gif,image/webp" data-up="${ci}:${ki}:aImg"></label></div>
+          <div class="imgrow"><span class="muted">🎬 Video:</span>
+            ${(cl.aVids || []).map((n, vi) => `<span>${vi + 1}.</span><video src="/uploads/${esc(n)}" controls preload="metadata" style="height:90px;max-width:220px"></video><button class="ghost" data-rm-video="${ci}:${ki}:aVids:${vi}">Fjern</button>`).join('')}
+            <label class="btn">+ Legg til video<input type="file" multiple accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" data-up-video="${ci}:${ki}:aVids"></label></div>
+          </div>
         </div>`).join('')}
       <button class="ghost" data-add-clue="${ci}">+ Rute</button>
     </div>`).join('');
@@ -421,6 +477,21 @@ function renderEditor() {
     if (!r.ok) return toast('Opplasting feilet (png/jpg/gif/webp, maks 10 MB)');
     curEd().categories[ci].clues[ki][f] = (await r.json()).name; renderEditor();
   });
+  ed.querySelectorAll('[data-up-video]').forEach(el => el.onchange = async () => {
+    const [ci, ki, f] = el.dataset.upVideo.split(':'), picked = [...el.files];
+    const clue = curEd().categories[ci].clues[ki]; // holdes på: brettfanen kan byttes mens filene lastes opp
+    for (const file of picked) {
+      if ((clue[f]?.length || 0) >= 10) { alert('Maks 10 videoer'); break; }
+      toast('Laster opp ' + file.name + '…');
+      const type = VIDEO_MIME[file.name.split('.').pop().toLowerCase()] || file.type;
+      const r = await fetch('/api/upload-video', { method: 'POST', headers: { 'Content-Type': type }, body: file }).catch(() => null);
+      if (!r || !r.ok) { alert('Opplasting feilet: ' + file.name + ' (mp4/webm/mov, maks 500 MB)'); continue; }
+      const { name } = await r.json();
+      (clue[f] ||= []).push(name); renderEditor(); toast('Video lastet opp – husk «Lagre brett»');
+    }
+  });
+  ed.querySelectorAll('[data-rm-video]').forEach(el => el.onclick = () => {
+    const [ci, ki, f, vi] = el.dataset.rmVideo.split(':'); curEd().categories[ci].clues[ki][f].splice(+vi, 1); renderEditor(); });
   ed.querySelectorAll('[data-rm-img]').forEach(el => el.onclick = () => {
     const [ci, ki, f] = el.dataset.rmImg.split(':'); curEd().categories[ci].clues[ki][f] = ''; renderEditor(); });
   ed.querySelectorAll('[data-del-cat]').forEach(el => el.onclick = () => { curEd().categories.splice(+el.dataset.delCat, 1); renderEditor(); });
@@ -457,7 +528,8 @@ $('importBoard').onchange = async e => {
     all = { boards: list.map((bd, i) => ({ name: String(bd.name || 'Brett ' + (i + 1)), categories: bd.categories.map(c => ({
       name: String(c.name ?? ''), clues: (c.clues || []).map(k => ({
         value: Number(k.value) || 0, q: String(k.q ?? ''), a: String(k.a ?? ''), img: k.img || '', aImg: k.aImg || '',
-        yt: k.yt || '', ytStart: k.ytStart || '', ytEnd: k.ytEnd || '', ytHide: !!k.ytHide })) })) })) };
+        yt: k.yt || '', ytStart: k.ytStart || '', ytEnd: k.ytEnd || '', ytHide: !!k.ytHide,
+        vids: k.vids || [k.vid].filter(Boolean), aVids: k.aVids || [k.aVid, k.aVid2].filter(Boolean), imgTiles: k.imgTiles !== false })) })) })) };
     edIdx = 0; renderEditor(); toast('Importert – husk å trykke «Lagre brett»');
   } catch { alert('Filen er ikke et gyldig brett.'); }
 };
