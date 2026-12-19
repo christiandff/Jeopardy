@@ -7,6 +7,7 @@ const crypto = require('crypto');
 const { Transform, pipeline } = require('stream');
 const { WebSocketServer } = require('ws');
 const QRCode = require('qrcode');
+const storageSync = require('./storage-sync');
 
 const PORT = process.env.PORT || 3000;
 const THEMES = ['classic', 'halloween', 'spark'];
@@ -554,7 +555,7 @@ function candidates() {
 function joinUrl(req) {
   if (process.env.JOIN_URL) return process.env.JOIN_URL;
   const host = (req?.headers.host || '').replace(/:\d+$/, '');
-  if (host && !/^(localhost|127\.|\[::1\])/.test(host)) return `http://${req.headers.host}/play`;
+  if (host && !/^(localhost|127\.|\[::1\])/.test(host)) return `${req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http'}://${req.headers.host}/play`;
   return `http://${candidates()[0]?.ip || 'localhost'}:${PORT}/play`;
 }
 
@@ -589,7 +590,7 @@ const loginFails = new Map(); // ip -> { n, until }
 setInterval(() => { const t = Date.now(); for (const [ip, f] of loginFails) if (f.until < t) loginFails.delete(ip); }, 60000).unref();
 
 app.post('/api/login', (req, res) => {
-  const ip = req.socket.remoteAddress;
+  const ip = req.headers['fly-client-ip'] || req.socket.remoteAddress;
   const rec = loginFails.get(ip);
   if (rec && rec.until > Date.now() && rec.n >= 5) return res.status(429).json({ error: 'For mange forsøk. Vent litt og prøv igjen.' });
   const given = Buffer.from(String(req.body?.password || ''));
@@ -884,6 +885,7 @@ server.on('error', err => {
 
 // Uten host-argument lytter Node på både IPv4 og IPv6 (localhost kan peke på ::1)
 server.listen(PORT, () => {
+  if (storageSync.enabled()) storageSync.startUploader(DATA_DIR);
   if (QUIET) return;
   console.log('\n  JEOPARDY kjører!\n');
   console.log(`  Admin:      http://localhost:${PORT}/admin   (passord: ${ADMIN_PASSWORD})`);

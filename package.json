@@ -6,6 +6,7 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "start": "node server.js",
+    "start:cloud": "node restore.js && node server.js",
     "load": "node test/load.js"
   },
   "keywords": [],
