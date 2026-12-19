@@ -119,6 +119,46 @@ Løsninger, i rekkefølge:
 
 Spillet trenger ikke internett, bortsett fra YouTube-rutene.
 
+## Legge det på nett (Render + Supabase)
+
+Spillet kan kjøre gratis på nett, så du slipper å starte serveren selv. Render kjører serveren, og Supabase Storage lagrer brett, bilder, video og lyd, siden Renders gratisdisk nullstilles.
+
+Appen kjører nå på https://jeopardy-spark.onrender.com med disse sidene: `/admin`, `/display` og `/play`.
+
+### Oppsett
+
+1. **Supabase:** lag et gratis prosjekt og en **privat** fillagringsbøtte som heter `jeopardy`. Kopier prosjekt-URL-en og `secret key` (Project Settings → API Keys).
+2. **Render:** lag en Web Service fra GitHub-repoet med disse innstillingene:
+   - Build Command: `npm install`
+   - Start Command: `npm run start:cloud`
+   - Plan: Free
+3. Legg inn miljøvariabler i Render:
+   - `SUPABASE_URL`: adressen til prosjektet, f.eks. `https://abcd.supabase.co`
+   - `SUPABASE_KEY`: `secret key` (hemmelig, skal aldri i git)
+   - `ADMIN_PASSWORD`: et sterkt passord
+   - Valgfritt: `SUPABASE_BUCKET` hvis bøtta ikke heter `jeopardy`
+
+### Slik fungerer lagringen
+
+- Ved oppstart (`restore.js`) hentes alt fra Supabase til serverens datamappe.
+- Mens serveren kjører, lastes endrede filer opp hvert 10. sekund (`storage-sync.js`). Slettede filer fjernes også i skyen.
+- Du kan derfor lage brett på nett dagen før, og de ligger der neste gang serveren våkner.
+- Filer over 50 MB lagres ikke i skyen (Supabase-grense på gratisplanen).
+- Gratisplanen har 1 GB lagring.
+- Serveren sover etter ca. 15 minutter uten trafikk, og første innlasting tar 30–60 sekunder. Åpne siden litt før spillstart.
+
+### Flytte lokale brett opp i skyen
+
+Kjør den lokale serveren én gang med Supabase-nøklene satt. Da lastes `data/` opp:
+
+```
+$env:SUPABASE_URL="https://abcd.supabase.co"
+$env:SUPABASE_KEY="<secret key>"
+npm start
+```
+
+Vent noen minutter, avslutt med Ctrl+C, og start Render-tjenesten på nytt (Manual Deploy → Restart service). Kjør ikke lokal og nettversjon med de samme nøklene samtidig.
+
 ## Tester
 
 ```
@@ -136,6 +176,8 @@ I lokale tester på én PC svarte serveren på noen få millisekunder med 30 spi
 
 ```
 server.js          Express og WebSocket: spillregler, lagring, API
+storage-sync.js   speiler data/ mot Supabase Storage (bare når SUPABASE_* er satt)
+restore.js        henter data fra Supabase ved oppstart på hosting
 public/            admin.html, display.html, play.html, common.js, style.css
 test/              automatiske tester og lasttest
 data/              brett, lagret spill, bilder og lyd (lages automatisk, ligger ikke i git)
@@ -150,7 +192,7 @@ TESTING.md         testing og sjekkliste før spillkveld
 - Admin krever passord, og etter fem feil forsøk på ett minutt låses innloggingen en stund.
 - Alle som er på nettverket og kjenner adressen kan åpne `/play` og lage et lag. Det finnes ingen påmeldingskode.
 - Storskjermen er ikke passordbeskyttet. En spiller som åpner `/display` kan se video-ID-en til YouTube-rutene.
-- Serveren er laget for lokalt nettverk. Legger du den på internett, bør du bruke et sterkt passord og HTTPS.
+- Serveren er laget for lokalt nettverk. Legger du den på internett (se over), bør du bruke et sterkt passord. Render gir HTTPS.
 
 ## Teknologi
 
