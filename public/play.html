@@ -200,23 +200,22 @@ setInterval(tickTimer, 250);
 
 // Spørsmålsteksten skrives ut på mobilen akkurat som på storskjermen: serveren sender bare det skjermen har skrevet så langt,
 // og mobilen viser det tegn for tegn i samme tempo (aldri foran skjermen)
-const ptype = { key: null, n: 0, text: '', timer: null };
+const ptype = { key: null, n: 0, text: '', timer: null, ms: 0 };
 function paintType() {
   const el = $('pq'); if (!el) return;
   el.innerHTML = ptype.n ? esc(ptype.text.slice(0, ptype.n)) : '👀 Se på storskjermen…';
 }
 function typePhone(key, text, ms, has) {
-  if (!has) { clearInterval(ptype.timer); ptype.key = null; return; }
-  if (ptype.key !== key) { ptype.key = key; ptype.n = 0; }
+  if (!has) { clearInterval(ptype.timer); ptype.timer = null; ptype.key = null; return; }
+  if (ptype.key !== key) { ptype.key = key; ptype.n = 0; clearInterval(ptype.timer); ptype.timer = null; }
   ptype.text = text;
   if (ptype.n > text.length) ptype.n = text.length; // skjermen startet på nytt
-  clearInterval(ptype.timer);
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) ptype.n = text.length;
   paintType();
-  if (ptype.n >= text.length) return;
+  if (ptype.timer && ptype.ms === ms) return; // timeren startes ikke på nytt ved hver state-melding, ellers kan teksten stoppe opp
+  clearInterval(ptype.timer); ptype.ms = ms;
   ptype.timer = setInterval(() => {
     if (ptype.n < ptype.text.length) { ptype.n++; paintType(); }
-    if (ptype.n >= ptype.text.length) clearInterval(ptype.timer);
   }, ms);
 }
 

@@ -37,20 +37,26 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 
 // Skriver spørsmålet bokstav for bokstav i elementet som `sel` peker på. Klientene bygger siden på nytt ved hver state-melding,
 // så fremdriften huskes per `key` og elementet slås opp på nytt for hvert tegn. `ready()` kan holde effekten igjen (f.eks. under flip).
-const typer = { key: null, n: 0, timer: null };
+const typer = { key: null, n: 0, timer: null, text: '', ms: 0, sel: '', ready: () => true, onProgress: () => {} };
 function typeQ(sel, text, key, ready = () => true, ms = 35, onProgress = () => {}) {
-  if (typer.key !== key) { typer.key = key; typer.n = 0; }
-  clearInterval(typer.timer);
+  if (typer.key !== key) { typer.key = key; typer.n = 0; clearInterval(typer.timer); typer.timer = null; }
+  // Nyeste verdier brukes av timeren, som ikke startes på nytt ved hver state-melding (ellers kan teksten stoppe opp
+  // når tilstand kommer tettere enn tiden mellom tegn)
+  Object.assign(typer, { sel, text, ready, onProgress });
   const paint = () => {
-    const el = document.querySelector(sel); if (!el) return;
-    el.innerHTML = esc(text.slice(0, typer.n)) + `<span style="visibility:hidden">${esc(text.slice(typer.n))}</span>`; // skjult rest så teksten ikke hopper
+    const el = document.querySelector(typer.sel); if (!el) return;
+    el.innerHTML = esc(typer.text.slice(0, typer.n)) + `<span style="visibility:hidden">${esc(typer.text.slice(typer.n))}</span>`; // skjult rest så teksten ikke hopper
   };
+  if (typer.n > text.length) typer.n = text.length;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) typer.n = text.length;
   paint(); onProgress(typer.n);
-  if (typer.n >= text.length || matchMedia('(prefers-reduced-motion: reduce)').matches) { typer.n = text.length; paint(); onProgress(typer.n); return; }
+  if (typer.n >= text.length) { clearInterval(typer.timer); typer.timer = null; return; }
+  if (typer.timer && typer.ms === ms) return; // går allerede i riktig tempo
+  clearInterval(typer.timer); typer.ms = ms;
   typer.timer = setInterval(() => {
-    if (!ready()) return;
-    typer.n++; paint(); onProgress(typer.n);
-    if (typer.n >= text.length) clearInterval(typer.timer);
+    if (!typer.ready()) return;
+    typer.n++; paint(); typer.onProgress(typer.n);
+    if (typer.n >= typer.text.length) { clearInterval(typer.timer); typer.timer = null; }
   }, ms);
 }
 

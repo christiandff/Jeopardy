@@ -386,6 +386,14 @@ function broadcast() {
   saveStateSoon();
 }
 
+function broadcastPlayers() {
+  let pub;
+  for (const [ws, info] of sockets) {
+    if (ws.readyState !== 1 || info.role === 'admin' || info.role === 'display') continue;
+    ws.send(pub ??= JSON.stringify({ type: 'state', state: publicState() }));
+  }
+}
+
 // Neste tilkoblede lag etter `afterId` i spillerrekkefølgen (null hvis ingen er tilkoblet)
 function nextTurn(afterId) {
   const list = Object.values(game.players);
@@ -819,6 +827,7 @@ wss.on('connection', (ws, req) => {
 
     let msg; try { msg = JSON.parse(raw); } catch { return; }
     if (!msg || typeof msg !== 'object') return; // f.eks. «null» eller et tall
+    let light = false; // skrivefremdrift: bare spillerne trenger den (storskjerm og admin har hele teksten)
     try {
     if (msg.type === 'hello') {
       if (msg.role === 'admin') {
@@ -854,6 +863,7 @@ wss.on('connection', (ws, req) => {
         const cur = game.current, len = (clueAt(cur.c, cur.r).q || '').length, n = toInt(msg.n), ms = toInt(msg.ms);
         if (Number.isInteger(n) && msg.key === `${game.round}:${cur.c}:${cur.r}`) cur.typed = Math.max(0, Math.min(len, n));
         if (Number.isFinite(ms)) cur.typeMs = Math.max(10, Math.min(500, Math.round(ms)));
+        light = true;
       }
       else if (msg.action === 'ytStatus'&& YT_STATUSES.has(msg.status)) media.status = msg.status;
       // Videomeldinger gjelder bare avspillingen de ble sendt for (nonce), så en sen melding ikke stopper en ny start
@@ -870,6 +880,7 @@ wss.on('connection', (ws, req) => {
       }
     }
     } catch (err) { console.error('Feil i meldingshåndtering:', err); return; }
+    if (light) return broadcastPlayers();
     broadcast();
   });
 
