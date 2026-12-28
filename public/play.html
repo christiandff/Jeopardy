@@ -35,6 +35,11 @@
   #howto { position: fixed; inset: 0; z-index: 20; background: var(--blue); display: flex; flex-direction: column;
     align-items: center; justify-content: center; text-align: center; padding: 24px; gap: 18px; }
   #howto[hidden] { display: none; }
+  #acct { position: fixed; inset: 0; z-index: 21; background: var(--blue); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; gap: 14px; }
+  #acct[hidden] { display: none; }
+  #acct > * { width: min(100%, 22em); }
+  #acct h2 { color: var(--gold); text-align: center; }
+  #acctBtn { width: 2em; height: 2em; padding: 0; border-radius: 50%; margin-left: 8px; }
   #howto .ico { font-size: 4.5rem; line-height: 1; }
   #howto h2 { color: var(--gold); font-size: 1.7rem; }
   #howto p { font-size: 1.2rem; line-height: 1.4; max-width: 26em; }
@@ -57,12 +62,21 @@
 </div>
 
 <div id="game" style="display:none;flex-direction:column;gap:14px;flex:1">
-  <div class="top"><span class="me" id="me"></span><span><span class="pts" id="pts">0</span><button id="helpBtn" class="ghost" aria-label="Slik spiller du">?</button></span></div>
+  <div class="top"><span class="me" id="me"></span><span><span class="pts" id="pts">0</span><button id="helpBtn" class="ghost" aria-label="Slik spiller du">?</button><button id="acctBtn" class="ghost" aria-label="Bytt navn eller logg ut">⚙</button></span></div>
   <div id="clue"></div>
   <button id="buzz" disabled>BUZZ!</button>
   <div class="status" id="status"></div>
   <div class="status" id="tleft" style="font-weight:800;color:var(--gold)"></div>
   <div class="mini" id="mini"></div>
+</div>
+
+<div id="acct" hidden role="dialog" aria-label="Bytt navn eller logg ut">
+  <h2>Ditt lag</h2>
+  <input id="newName" maxlength="20" autocomplete="off" placeholder="Nytt navn">
+  <div id="acctErr" class="muted" style="text-align:center;min-height:1.4em"></div>
+  <button id="saveName" class="gold" style="padding:1em">Lagre navn</button>
+  <button id="logout" class="ghost" style="padding:1em">Logg ut</button>
+  <button id="acctClose" class="ghost">Avbryt</button>
 </div>
 
 <div id="howto" hidden role="dialog" aria-label="Slik spiller du">
@@ -94,6 +108,10 @@ const conn = connect(() => ({ role: 'player', pid, name: myName }), msg => {
     showGame();
   } else if (msg.type === 'needName') {
     $('join').hidden = false; $('game').style.display = 'none';
+  } else if (msg.type === 'nameTaken' && !$('acct').hidden) {
+    $('acctErr').textContent = 'Det navnet er allerede i bruk. Velg et annet.';
+  } else if (msg.type === 'renamed') {
+    myName = msg.name; localStorage.setItem('jp_name', myName); $('me').textContent = myName; $('acct').hidden = true;
   } else if (msg.type === 'nameTaken') {
     $('join').hidden = false; $('game').style.display = 'none';
     $('joinErr').textContent = 'Det navnet er allerede i bruk. Velg et annet.';
@@ -144,6 +162,21 @@ $('hwNext').onclick = () => { if (hwI >= howtoSteps(state && state.settings).len
 $('hwSkip').onclick = closeHowto;
 $('helpBtn').onclick = openHowto;
 
+$('acctBtn').onclick = () => { $('newName').value = myName; $('acctErr').textContent = ''; $('acct').hidden = false; };
+$('acctClose').onclick = () => { $('acct').hidden = true; };
+$('saveName').onclick = () => {
+  const n = $('newName').value.trim();
+  if (!n) { $('acctErr').textContent = 'Skriv inn et navn først'; return; }
+  if (n === myName) { $('acct').hidden = true; return; }
+  conn.send({ type: 'player', action: 'rename', name: n });
+};
+$('newName').addEventListener('keydown', e => { if (e.key === 'Enter') $('saveName').click(); });
+$('logout').onclick = () => {
+  conn.send({ type: 'player', action: 'leave' });
+  try { localStorage.removeItem('jp_pid'); localStorage.removeItem('jp_name'); } catch (e) {}
+  setTimeout(() => location.reload(), 150);
+};
+
 $('joinBtn').onclick = () => {
   const n = $('name').value.trim();
   if (!n) { $('joinErr').textContent = 'Skriv inn et navn først'; return; }
@@ -164,6 +197,28 @@ function tickTimer() {
   el.textContent = deadlineAt ? `⏱ ${Math.max(0, Math.ceil((deadlineAt - Date.now()) / 1000))} s` : '';
 }
 setInterval(tickTimer, 250);
+
+// Spørsmålsteksten skrives ut på mobilen akkurat som på storskjermen: serveren sender bare det skjermen har skrevet så langt,
+// og mobilen viser det tegn for tegn i samme tempo (aldri foran skjermen)
+const ptype = { key: null, n: 0, text: '', timer: null };
+function paintType() {
+  const el = $('pq'); if (!el) return;
+  el.innerHTML = ptype.n ? esc(ptype.text.slice(0, ptype.n)) : '👀 Se på storskjermen…';
+}
+function typePhone(key, text, ms, has) {
+  if (!has) { clearInterval(ptype.timer); ptype.key = null; return; }
+  if (ptype.key !== key) { ptype.key = key; ptype.n = 0; }
+  ptype.text = text;
+  if (ptype.n > text.length) ptype.n = text.length; // skjermen startet på nytt
+  clearInterval(ptype.timer);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) ptype.n = text.length;
+  paintType();
+  if (ptype.n >= text.length) return;
+  ptype.timer = setInterval(() => {
+    if (ptype.n < ptype.text.length) { ptype.n++; paintType(); }
+    if (ptype.n >= ptype.text.length) clearInterval(ptype.timer);
+  }, ms);
+}
 
 function render() {
   if (!state || !pid) return;
@@ -187,7 +242,8 @@ function render() {
     buzz.textContent = 'Venter';
   } else {
     $('clue').innerHTML = `<div class="clue">${cur.double ? '<div class="dd">⭐ Dobbel poengsum! ⭐</div>' : ''}<div class="meta">${esc(cur.category)} · ${cur.value}</div>
-      <div class="q">${cur.hasYt && !cur.pending ? '🎵 Hør på storskjermen!' : '👀 Se på storskjermen…'}</div>${cur.a ? `<div class="a">Svar: ${esc(cur.a)}</div>${imgTag(cur.aImg)}` : ''}</div>`;
+      <div class="q" id="pq">${cur.qLen ? '' : cur.hasYt && !cur.pending ? '🎵 Hør på storskjermen!' : '👀 Se på storskjermen…'}</div>${cur.a ? `<div class="a">Svar: ${esc(cur.a)}</div>${imgTag(cur.aImg)}` : ''}</div>`;
+    typePhone(state.round + ':' + cur.c + ':' + cur.r, cur.q || '', cur.typeMs || 35, !!cur.qLen);
     const locked = cur.lockedOut.includes(pid);
     if (cur.phase === 'read') { buzz.textContent = 'Vent…'; status = 'Spørsmålet leses opp'; }
     else if (cur.phase === 'open') {

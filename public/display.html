@@ -417,7 +417,9 @@ const conn = connect(() => ({ role: 'display' }), msg => {
     // Buzzer-modus: teksten skrives sakte over ~5 sekunder mens buzzerne er åpne, og stopper når noen buzzer.
     // Laget som valgte ruten (svarer uten å buzze) og avslørt svar får vanlig fart.
     const slow = s.settings.mode === 'buzzer' && !cur.first && cur.phase !== 'revealed';
-    typeQ('#overlay .q', cur.q, clueKey, () => !flipping && (!slow || cur.phase === 'open'), slow ? Math.max(35, Math.round(5000 / cur.q.length)) : 35);
+    const ms = slow ? Math.max(35, Math.round(5000 / cur.q.length)) : 35;
+    // Meld til serveren hvor mye som er skrevet, så mobilene viser nøyaktig det samme (maks ca. 5 meldinger i sekundet)
+    typeQ('#overlay .q', cur.q, clueKey, () => !flipping && (!slow || cur.phase === 'open'), ms, n => reportTyped(clueKey, n, ms, cur.q.length));
   }
   if (qImg && cur.imgTiles) {
     const slowImg = s.settings.mode === 'buzzer' && !cur.first && cur.phase !== 'revealed';
@@ -428,6 +430,15 @@ const conn = connect(() => ({ role: 'display' }), msg => {
   syncVideo(s);
   animateBar();
 });
+
+const typedSent = { key: null, n: -1, at: 0, timer: null };
+function reportTyped(key, n, ms, len) {
+  clearTimeout(typedSent.timer);
+  if (typedSent.key === key && typedSent.n === n) return;
+  const send = () => { typedSent.key = key; typedSent.n = n; typedSent.at = Date.now(); conn.send({ type: 'display', action: 'typed', key, n, ms }); };
+  const wait = 200 - (Date.now() - typedSent.at);
+  if (n >= len || typedSent.key !== key || wait <= 0) send(); else typedSent.timer = setTimeout(send, wait);
+}
 
 // Krymper tekst og bilde i overlayen til alt (spørsmål, svar, nedtelling, poeng) får plass på skjermen
 function fitOverlay() {

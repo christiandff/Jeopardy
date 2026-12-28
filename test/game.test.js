@@ -37,15 +37,61 @@ describe('spillregler', () => {
     admin.act('start'); await startClue(0, 0);
     await p.waitState(s => s.current);
     assert.equal(p.state.current.pending, true);
-    assert.equal(p.state.current.q, undefined);
+    assert.equal(p.state.current.q, '');
     assert.equal(p.state.current.phase, 'read');
     await d.waitState(s => s.current && s.current.q);
     assert.ok(d.state.current.q, 'storskjermen får spørsmålet med en gang');
     d.send({ type: 'display', action: 'flipDone' });
     await p.waitState(s => s.current.phase === 'open');
-    assert.equal(p.state.current.q, undefined, 'spørsmålet vises aldri på spillernes telefoner');
+    assert.equal(p.state.current.q, '', 'telefonene får ingenting før storskjermen har skrevet noe');
     assert.equal(p.state.current.pending, false);
     d.close(); closeAll();
+  });
+
+  it('spørsmålsteksten på telefonen følger nøyaktig det storskjermen har skrevet', async () => {
+    const [p] = await open('Tekst'); const d = await mkDisplay(srv);
+    admin.act('start'); await startClue(0, 0);
+    await d.waitState(s => s.current && s.current.q);
+    const full = d.state.current.q;
+    d.send({ type: 'display', action: 'flipDone' });
+    await p.waitState(s => s.current.phase === 'open');
+    assert.equal(p.state.current.qLen, full.length);
+    const key = '0:0:0';
+    d.send({ type: 'display', action: 'typed', key, n: 3, ms: 50 });
+    await p.waitState(s => s.current.q === full.slice(0, 3));
+    assert.equal(p.state.current.typeMs, 50);
+    d.send({ type: 'display', action: 'typed', key: 'feil', n: 5 }); // feil rute ignoreres
+    d.send({ type: 'display', action: 'typed', key, n: 99999 }); // klemmes til lengden
+    await p.waitState(s => s.current.q === full);
+    d.send({ type: 'display', action: 'typed', key, n: -4 });
+    await p.waitState(s => s.current.q === '');
+    admin.act('reveal'); // svaret vises: hele spørsmålet er synlig
+    await p.waitState(s => s.current.phase === 'revealed' && s.current.q === full);
+    d.close(); closeAll();
+  });
+
+  it('spiller kan bytte navn og beholder poengene; navn i bruk avvises', async () => {
+    const [a, b] = await open('Ann', 'Bo');
+    admin.act('adjust', { id: a.id, delta: 300 });
+    await admin.waitState(s => s.players.find(p => p.id === a.id).score === 300);
+    a.send({ type: 'player', action: 'rename', name: '  bo ' });
+    await until(() => a.types.includes('nameTaken'), 2000, 'nameTaken');
+    a.send({ type: 'player', action: 'rename', name: 'Anna' });
+    await until(() => a.last && a.types.includes('renamed'), 2000, 'renamed');
+    await admin.waitState(s => s.players.some(p => p.id === a.id && p.name === 'Anna'));
+    assert.equal(score('Anna'), 300, 'poengene beholdes');
+    assert.equal(admin.state.players.length, 2);
+    closeAll();
+  });
+
+  it('logg ut: laget blir stående frakoblet og kan gjenopptas med samme navn', async () => {
+    const [a] = await open('Gjest');
+    a.send({ type: 'player', action: 'leave' });
+    await admin.waitState(s => s.players.find(p => p.name === 'Gjest' && !p.connected));
+    const again = await mkPlayer(srv, 'Gjest'); clients.push(again);
+    assert.equal(again.id, a.id, 'samme lag gjenopptas');
+    await admin.waitState(s => s.players.find(p => p.name === 'Gjest' && p.connected));
+    closeAll();
   });
 
   it('buzz-kappløp: 20 spillere buzzer samtidig, nøyaktig én vinner', async () => {

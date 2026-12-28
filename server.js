@@ -256,6 +256,7 @@ function revealClue(cur) {
   clearTimer();
   const first = cur.phase !== 'revealed';
   cur.phase = 'revealed'; cur.answering = null; cur.deadline = null; cur.media.playing = false;
+  cur.typed = (clueAt(cur.c, cur.r).q || '').length; // svaret vises: hele spørsmålet er synlig for alle
   if (!first) return;
   // Spørsmålets video tas ikke med inn i svaret: første svarvideo starter, eller ingen video vises
   if (videosOf(clueAt(cur.c, cur.r), 'a').length) playVideo(cur, 'a', 0, true);
@@ -338,6 +339,8 @@ function publicState() {
       pending: !!cur.pending, // storskjermen har ikke vist ruten ferdig ennå: spørsmålet holdes igjen fra spillerne
       // spørsmål og bilde sendes bare til storskjerm og admin (se displayState/adminState), ikke til spillerne
       hasYt: !cur.pending && !!clue.yt,
+      // spillerne får bare den delen av teksten storskjermen har skrevet ut så langt (qLen = total lengde)
+      q: cur.pending ? '' : (clue.q || '').slice(0, cur.typed || 0), qLen: (clue.q || '').length, typeMs: cur.typeMs || 35,
       media: cur.media,
       hasVid: !cur.pending && !!videosOf(clue, 'q').length,
       video: cur.video,
@@ -538,6 +541,20 @@ function handlePlayer(info, msg) {
     cur.answering = p.id; cur.phase = 'answering'; cur.media.playing = false; cur.video.playing = false; // musikk/video pauses når noen buzzer
     emit('buzz');
     startTimer(game.settings.answerSecs, () => markWrong('timeout'));
+  } else if (msg.action === 'rename') {
+    const p = game.players[info.pid];
+    if (!p) return;
+    const name = String(msg.name || '').trim().slice(0, 20);
+    if (!name) return;
+    if (Object.values(game.players).some(x => x.id !== p.id && x.name.toLowerCase() === name.toLowerCase()))
+      return info.ws.send(JSON.stringify({ type: 'nameTaken' }));
+    p.name = name; // poeng, tur og utestengelse følger med p.id
+    info.ws.send(JSON.stringify({ type: 'renamed', name }));
+  } else if (msg.action === 'leave') {
+    const p = game.players[info.pid];
+    if (!p) return;
+    info.pid = null; info.role = 'viewer';
+    if (![...sockets.values()].some(i => i.pid === p.id)) p.connected = false; // laget står igjen med poengene og kan gjenopptas med samme navn
   }
 }
 
@@ -789,7 +806,7 @@ const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 10 * 1024 });
 const YT_STATUSES = new Set(['ready', 'notready', 'cued', 'unstarted', 'buffering', 'playing', 'paused', 'ended', 'soundoff', 'blocked']);
 
 wss.on('connection', (ws, req) => {
-  const info = { role: 'viewer', pid: null, stamps: [] };
+  const info = { role: 'viewer', pid: null, stamps: [], ws };
   sockets.set(ws, info);
   ws.send(JSON.stringify({ type: 'state', state: publicState() }));
 
@@ -833,6 +850,11 @@ wss.on('connection', (ws, req) => {
       if (msg.action === 'ytEnded') media.playing = false;
       else if (msg.action === 'ytError') { media.playing = false; media.error = Number(msg.code) || -1; }
       else if (msg.action === 'flipDone') showClue(game.current);
+      else if (msg.action === 'typed') {
+        const cur = game.current, len = (clueAt(cur.c, cur.r).q || '').length, n = toInt(msg.n), ms = toInt(msg.ms);
+        if (Number.isInteger(n) && msg.key === `${game.round}:${cur.c}:${cur.r}`) cur.typed = Math.max(0, Math.min(len, n));
+        if (Number.isFinite(ms)) cur.typeMs = Math.max(10, Math.min(500, Math.round(ms)));
+      }
       else if (msg.action === 'ytStatus'&& YT_STATUSES.has(msg.status)) media.status = msg.status;
       // Videomeldinger gjelder bare avspillingen de ble sendt for (nonce), så en sen melding ikke stopper en ny start
       const v = game.current.video;
